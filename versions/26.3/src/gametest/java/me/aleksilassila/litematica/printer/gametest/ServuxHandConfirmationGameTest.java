@@ -15,12 +15,14 @@ import me.aleksilassila.litematica.printer.enums.FillBlockModeType;
 import me.aleksilassila.litematica.printer.enums.FillModeFacingType;
 import me.aleksilassila.litematica.printer.enums.AreaSelectionType;
 import me.aleksilassila.litematica.printer.handler.ModuleManager;
+import me.aleksilassila.litematica.printer.printer.inventory.MaterialPreparation;
 import me.aleksilassila.litematica.printer.mixin.printer.litematica.InventoryUtilsAccessor;
 import me.aleksilassila.litematica.printer.utils.ServuxHandItemConfirmation;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -39,7 +41,7 @@ public final class ServuxHandConfirmationGameTest implements FabricClientGameTes
             .mapToObj(x -> new BlockPos(x, 64, 0))
             .toList();
     private static final int MATERIAL_COUNT = 16;
-    private static final int CARRIED_PACKET_DROPS = 3;
+    private static final int PACKET_DROPS = 3;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -48,9 +50,14 @@ public final class ServuxHandConfirmationGameTest implements FabricClientGameTes
         if (Boolean.getBoolean("litematica-printer.gametest.quickshulkerStress")) return;
         if (!Boolean.getBoolean("litematica-printer.gametest.servux")) return;
 
+        TestServuxProtocol.register();
+        runWithLoss(context, false);
+        runWithLoss(context, true);
+    }
+
+    private static void runWithLoss(ClientGameTestContext context, boolean dropSwap) {
         NetworkChaos.reset();
         TestServuxProtocol.resetCounters();
-        TestServuxProtocol.register();
         try (TestDedicatedServerContext server = context.worldBuilder().createServer();
              var connection = server.connect()) {
             server.runCommand("gamemode survival @p");
@@ -68,14 +75,15 @@ public final class ServuxHandConfirmationGameTest implements FabricClientGameTes
                 NetworkChaos.enable(ChaosConfig.clear().withExactDropRules(
                         ExactDropRule.forPacketClass(
                                 TrafficDirection.CLIENT_TO_SERVER,
-                                ServerboundSetCarriedItemPacket.class,
-                                CARRIED_PACKET_DROPS)));
+                                dropSwap ? ServerboundContainerClickPacket.class
+                                        : ServerboundSetCarriedItemPacket.class,
+                                PACKET_DROPS)));
                 configurePrinter();
             });
 
             context.waitFor(client ->
                     exactDroppedPackets()
-                            == CARRIED_PACKET_DROPS, 200);
+                            == PACKET_DROPS, 200);
             context.waitTicks(80);
             context.runOnClient(client -> disablePrinter());
 
@@ -90,18 +98,18 @@ public final class ServuxHandConfirmationGameTest implements FabricClientGameTes
             TestServuxProtocol.Snapshot protocol = TestServuxProtocol.snapshot();
 
             System.out.println("[Litematica Printer GameTest] Servux hand confirmation: "
-                    + "droppedCarriedItemPackets="
+                    + (dropSwap ? "droppedSwaps=" : "droppedCarriedItemPackets=")
                     + exactDroppedPackets()
                     + ", protocol=" + protocol + ", server=" + state);
 
-            if (exactDroppedPackets() != CARRIED_PACKET_DROPS) {
-                throw new AssertionError("Expected exactly " + CARRIED_PACKET_DROPS
-                        + " dropped carried-item packets, got "
+            if (exactDroppedPackets() != PACKET_DROPS) {
+                throw new AssertionError("Expected exactly " + PACKET_DROPS
+                        + " dropped switch packets, got "
                         + exactDroppedPackets());
             }
             if (protocol.metadataRequests() < 1
                     || protocol.entityRequests() < 2
-                    || protocol.dirtHandResponses() < 1
+                    || (!dropSwap && protocol.dirtHandResponses() < 1)
                     || protocol.stoneHandResponses() < 1) {
                 throw new AssertionError("The test did not exercise both the mismatched and "
                         + "confirmed authoritative hand states: " + protocol);
@@ -119,6 +127,7 @@ public final class ServuxHandConfirmationGameTest implements FabricClientGameTes
                 throw new AssertionError("Server inventory does not match four correct stone "
                         + "placements and zero dirt placements: " + state);
             }
+            if (dropSwap) verifyAlreadyHeldTool(context, server);
         } finally {
             context.runOnClient(client -> {
                 disablePrinter();
@@ -127,6 +136,29 @@ public final class ServuxHandConfirmationGameTest implements FabricClientGameTes
             });
             NetworkChaos.reset();
             TestServuxProtocol.resetCounters();
+        }
+    }
+
+    private static void verifyAlreadyHeldTool(
+            ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runOnServer(mc -> {
+            var player = mc.getPlayerList().getPlayers().getFirst();
+            var inventory = player.getInventory();
+            inventory.setItem(inventory.getSelectedSlot(), new ItemStack(Items.IRON_PICKAXE));
+            player.inventoryMenu.sendAllDataToRemote();
+        });
+        context.waitFor(client -> client.player.getMainHandItem().is(Items.IRON_PICKAXE), 100);
+        int before = TestServuxProtocol.snapshot().entityRequests();
+        var stone = Blocks.STONE.defaultBlockState();
+        var initial = context.computeOnClient(client ->
+                MaterialPreparation.prepareHarvestTool(client.player, stone));
+        if (initial != MaterialPreparation.Result.WAITING_FOR_CONFIRMATION) {
+            throw new AssertionError("Local tool bypassed Servux confirmation: " + initial);
+        }
+        context.waitFor(client -> MaterialPreparation.prepareHarvestTool(client.player, stone)
+                == MaterialPreparation.Result.READY, 100);
+        if (TestServuxProtocol.snapshot().entityRequests() <= before) {
+            throw new AssertionError("No Servux query was made for the held tool");
         }
     }
 

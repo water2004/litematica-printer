@@ -105,6 +105,9 @@ public final class PrinterIntegrationGameTest implements FabricClientGameTest {
                         quickShulkerPacketLoss);
             }
             testChainVein(context, singleplayer, expectChainVein);
+            if (expectChainVein && !expectQuickShulker) {
+                ChainBreakScenario.run(context, singleplayer);
+            }
         } finally {
             context.runOnClient(client -> disablePrinter());
         }
