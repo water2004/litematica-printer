@@ -1,17 +1,22 @@
 package me.aleksilassila.litematica.printer.printer.inventory;
 
+import java.util.List;
 import me.aleksilassila.litematica.printer.config.Configs;
 import me.aleksilassila.litematica.printer.core.network.HandConfirmationGate;
 import me.aleksilassila.litematica.printer.core.status.PrinterWaitReason;
 import me.aleksilassila.litematica.printer.interfaces.compat.QuickShulkerCompat;
+import me.aleksilassila.litematica.printer.printer.MissingMaterialTracker;
 import me.aleksilassila.litematica.printer.utils.InventoryUtils;
 import me.aleksilassila.litematica.printer.utils.PlayerUtils;
 import me.aleksilassila.litematica.printer.utils.ServuxHandItemConfirmation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** Material acquisition and hand confirmation policy, separate from inventory packet operations. */
 public final class MaterialPreparation {
@@ -56,44 +61,90 @@ public final class MaterialPreparation {
         ItemStack currentMainHand = player.getMainHandItem();
         for (Item item : items) {
             if (currentMainHand.is(item)) {
-                HandConfirmationGate.Status confirmation =
-                        ServuxHandItemConfirmation.verify(player, items);
-                if (confirmation == HandConfirmationGate.Status.MISMATCH) {
-                    ServuxHandItemConfirmation.retrySwitch(player);
-                    return Result.WAITING_FOR_CONFIRMATION;
-                }
-                if (confirmation != HandConfirmationGate.Status.CONFIRMED) {
-                    return Result.WAITING_FOR_CONFIRMATION;
-                }
-                return Result.READY;
+                return confirmHand(player, items);
             }
         }
 
-        Inventory inventory = player.getInventory();
-        boolean isCreativeMode = PlayerUtils.getAbilities(player).instabuild;
-        if (isCreativeMode) {
-            ServuxHandItemConfirmation.beginSwitch();
-            ItemStack stack = new ItemStack(items[0]);
-            boolean switched = InventoryUtils.setPickedItemToHand(stack, client);
+        if (PlayerUtils.getAbilities(player).instabuild) {
+            ServuxHandItemConfirmation.beginSwitch(player);
+            boolean switched = InventoryUtils.setPickedItemToHand(new ItemStack(items[0]), client);
             return switched || player.getMainHandItem().is(items[0])
                     ? Result.WAITING
                     : Result.UNAVAILABLE;
         }
-        // 查找物品在背包中的槽位
         for (Item item : items) {
-            int slot = findItemInInventory(inventory, item);
-            if (slot != -1) {
-                ServuxHandItemConfirmation.beginSwitch();
-                ItemStack itemStack = inventory.getItem(slot);
-                InventoryUtils.setOrderlyStoreItem(itemStack.copy());
-                // 找到后只执行切换；实际打印留到下一 tick 重新验证主手后执行。
-                boolean switched = InventoryUtils.setPickedItemToHand(slot, itemStack, client);
-                return switched || player.getMainHandItem().is(item)
-                        ? Result.WAITING
-                        : Result.UNAVAILABLE;
+            int slot = findItemInInventory(player.getInventory(), item);
+            if (slot != -1) return switchToSlot(player, slot);
+        }
+        return requestFromShulker(player, items);
+    }
+
+    public static boolean canHarvest(LocalPlayer player, BlockState state) {
+        return PlayerUtils.getAbilities(player).instabuild || player.hasCorrectToolForDrops(state);
+    }
+
+    public static Result prepareHarvestTool(LocalPlayer player, BlockState state) {
+        if (player.containerMenu != player.inventoryMenu) return Result.WAITING;
+        if (PlayerUtils.getAbilities(player).instabuild || !state.requiresCorrectToolForDrops()) {
+            return Result.READY;
+        }
+        if (player.hasCorrectToolForDrops(state)) {
+            return confirmHand(player, new Item[]{player.getMainHandItem().getItem()});
+        }
+
+        // 工具组件可以逐栈不同。先检查采收资格，只在合格的物品栈之间比较速度。
+        Inventory inventory = player.getInventory();
+        int bestSlot = -1;
+        float bestSpeed = 0;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || !stack.isCorrectToolForDrops(state)) continue;
+            float speed = stack.getDestroySpeed(state);
+            if (bestSlot < 0 || speed > bestSpeed) {
+                bestSlot = slot;
+                bestSpeed = speed;
             }
         }
-        // 没找到，尝试使用快捷潜影盒
+        if (bestSlot >= 0) return switchToSlot(player, bestSlot);
+
+        // 潜影盒接口按物品类型取物，取出后仍须用实际物品栈重新校验。
+        Item[] candidates = DefaultTools.STACKS.stream()
+                .filter(stack -> stack.isCorrectToolForDrops(state))
+                .map(ItemStack::getItem).toArray(Item[]::new);
+        if (candidates.length == 0) return Result.UNAVAILABLE;
+        Result result = requestFromShulker(player, candidates);
+        if (result == Result.UNAVAILABLE) {
+            MissingMaterialTracker.getInstance().recordMissing(
+                    candidates[0], candidates[0].getDefaultInstance().getHoverName());
+        }
+        return result;
+    }
+
+    private static final class DefaultTools {
+        static final List<ItemStack> STACKS = BuiltInRegistries.ITEM.stream()
+                .map(Item::getDefaultInstance)
+                .filter(stack -> stack.has(DataComponents.TOOL))
+                .toList();
+    }
+
+    private static Result confirmHand(LocalPlayer player, Item[] items) {
+        HandConfirmationGate.Status confirmation = ServuxHandItemConfirmation.verify(player, items);
+        if (confirmation == HandConfirmationGate.Status.MISMATCH) {
+            ServuxHandItemConfirmation.retrySwitch(player);
+        }
+        return confirmation == HandConfirmationGate.Status.CONFIRMED
+                ? Result.READY : Result.WAITING_FOR_CONFIRMATION;
+    }
+
+    private static Result switchToSlot(LocalPlayer player, int slot) {
+        ItemStack stack = player.getInventory().getItem(slot);
+        ServuxHandItemConfirmation.beginSwitch(player);
+        InventoryUtils.setOrderlyStoreItem(stack.copy());
+        return InventoryUtils.setPickedItemToHand(slot, stack, client)
+                ? Result.WAITING : Result.UNAVAILABLE;
+    }
+
+    private static Result requestFromShulker(LocalPlayer player, Item[] items) {
         boolean requestStarted = QuickShulkerCompat.requestShulkerItem(player, items);
         if (requestStarted
                 || QuickShulkerCompat.isBusy()

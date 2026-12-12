@@ -85,10 +85,6 @@ public abstract class Module extends ConfigUtils {
     @Getter
     private ScanState scanState = ScanState.COLLECT;
 
-    @Nullable
-    private BlockPos waitingPos = null;
-    @Nullable
-    private TransactionKey waitingKey = null;
     @Getter
     private PrinterWaitReason waitingReason = PrinterWaitReason.ITEM_SWITCH;
 
@@ -200,13 +196,8 @@ public abstract class Module extends ConfigUtils {
             && Math.floor(pz - r) <= selBounds.maxZ && Math.ceil(pz + r) >= selBounds.minZ;
     }
 
-    protected void enterWaiting(@Nullable BlockPos pos) {
-        enterWaiting(pos, PrinterWaitReason.ITEM_SWITCH);
-    }
-
-    protected void enterWaiting(@Nullable BlockPos pos, PrinterWaitReason reason) {
+    protected final void enterWaiting(PrinterWaitReason reason) {
         scanState = ScanState.WAITING;
-        waitingPos = pos;
         waitingReason = reason;
     }
 
@@ -227,37 +218,9 @@ public abstract class Module extends ConfigUtils {
         }
 
         try {
-            if (scanState == ScanState.WAITING) {
-                BlockPos pos = waitingPos;
-                TransactionKey key = waitingKey;
-                waitingPos = null;
-                waitingKey = null;
-                waitingReason = PrinterWaitReason.ITEM_SWITCH;
-                scanState = ScanState.PROCESS;
-
-                boolean executed = false;
-                if (key != null && prepareMatchingPooledJob(pos, key)) {
-                    executed = executeSingleWaiting(pos, key);
-                }
-                updateCurrentJobInfo(pos, executed);
-
-                if (scanState != ScanState.WAITING) {
-                    int remainingExecs = maxExecs > 0
-                            ? Math.max(0, maxExecs - (executed ? 1 : 0))
-                            : -1;
-                    if (remainingExecs != 0
-                            && !skipIteration.get()
-                            && !timeLimitExceeded.get()
-                            && !ActionManager.INSTANCE.needWaitModifyLook) {
-                        // 换手确认后主手材料已就绪，立即继续消费同一快照桶，
-                        // 避免只放一个方块便切换到其他材料。
-                        consumePooledJobs(remainingExecs);
-                    }
-                }
-            } else {
-                scanState = ScanState.PROCESS;
-                consumePooledJobs(maxExecs);
-            }
+            waitingReason = PrinterWaitReason.ITEM_SWITCH;
+            scanState = ScanState.PROCESS;
+            consumePooledJobs(maxExecs);
             if (scanState != ScanState.WAITING) scanState = ScanState.COLLECT;
         } finally {
             if (timeoutTask != null) timeoutTask.cancel(false);
@@ -324,15 +287,16 @@ public abstract class Module extends ConfigUtils {
         int executed = 0;
         while (executed < maxExecs && !bucket.isEmpty()
                 && !shouldStopJobTransaction(skipIteration)) {
-            // 取出即消费；后续无论已完成、跳过、失败还是成功都不放回。
-            // 世界仍不正确时，持续扫描的生产者会重新生成该坐标的作业。
-            BlockPos pos = jobPool.pollFromBucket(key, bucket);
-            if (pos == null) break;
+            // 等待不是消费：原作业保留在当前快照桶，下一 tick 仍走相同的校验和事务。
+            BlockPos pos = bucket.getFirst();
             if (!prepareMatchingPooledJob(pos, key)) {
+                jobPool.pollFromBucket(key, bucket);
                 reportPooledJob(pos, false);
                 continue;
             }
-            executePreparedPooledJob(pos, key);
+            executePreparedPooledJob(pos);
+            if (scanState == ScanState.WAITING) break;
+            jobPool.pollFromBucket(key, bucket);
             executed++;
         }
         return executed;
@@ -351,13 +315,9 @@ public abstract class Module extends ConfigUtils {
                 && expectedKey.equals(getPreparedTransactionKey(pos));
     }
 
-    protected final void executePreparedPooledJob(
-            BlockPos pos, TransactionKey expectedKey) {
-        executeAndReturn(pos);
-        if (scanState == ScanState.WAITING) {
-            waitingKey = expectedKey;
-        }
-        updateCurrentJobInfo(pos, true);
+    private void executePreparedPooledJob(BlockPos pos) {
+        executeIteration(pos, skipIteration);
+        reportPooledJob(pos, scanState != ScanState.WAITING);
     }
 
     protected final boolean shouldStopJobTransaction(
@@ -370,15 +330,6 @@ public abstract class Module extends ConfigUtils {
 
     protected final void reportPooledJob(BlockPos pos, boolean executed) {
         updateCurrentJobInfo(pos, executed);
-    }
-
-    /**
-     * 等待恢复后单点执行：该坐标已在前一轮触发 skipIteration，
-     * 恢复后独占一次执行机会，不参与桶批量。
-     */
-    private boolean executeSingleWaiting(BlockPos pos, TransactionKey expectedKey) {
-        executePreparedPooledJob(pos, expectedKey);
-        return true;
     }
 
     private boolean isQueuedPositionValid(@Nullable BlockPos pos) {
@@ -405,11 +356,6 @@ public abstract class Module extends ConfigUtils {
         return !isCorrectBlock(pos) && !isOnCooldown(pos) && canProcessPos(pos);
     }
 
-    private boolean executeAndReturn(BlockPos pos) {
-        executeIteration(pos, skipIteration);
-        return true;
-    }
-
     private boolean isPosInWorkspace(BlockPos pos) {
         return needSchematic
                 ? LitematicaUtils.isSchematicBlock(pos)
@@ -423,8 +369,6 @@ public abstract class Module extends ConfigUtils {
     private void resetScheduler() {
         moduleGeneration++;
         scanState = ScanState.COLLECT;
-        waitingPos = null;
-        waitingKey = null;
         waitingReason = PrinterWaitReason.ITEM_SWITCH;
         jobPool.clear();
         diagnostics.reset();

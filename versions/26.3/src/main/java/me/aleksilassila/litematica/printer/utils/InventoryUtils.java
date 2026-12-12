@@ -1,6 +1,5 @@
 package me.aleksilassila.litematica.printer.utils;
 
-import com.google.common.collect.Lists;
 import com.google.common.primitives.Shorts;
 import com.google.common.primitives.SignedBytes;
 import fi.dy.masa.litematica.util.EntityUtils;
@@ -26,7 +25,6 @@ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -77,13 +75,8 @@ public class InventoryUtils {
     }
 
     public static void setHotbarSlot(int slot, Inventory inventory) {
-        // The server resolves the held item from its own selected slot. A
-        // client-only selection change leaves the server on the old item.
         if (client.getConnection() != null && getSelectedSlot(inventory) != slot) {
-            ServerboundSetCarriedItemPacket packet =
-                    new ServerboundSetCarriedItemPacket(slot);
-            ServuxHandItemConfirmation.recordSelectedSlotPacket(slot, packet);
-            client.getConnection().send(packet);
+            client.getConnection().send(new ServerboundSetCarriedItemPacket(slot));
         }
         setSelectedSlot(inventory, slot);
     }
@@ -149,85 +142,14 @@ public class InventoryUtils {
                 return true;
             }
             EasyPlaceUtilsAccessor.callSetEasyPlaceLastPickBlockTime();
-            // Vanilla swaps into the hotbar first and selects it afterwards.
-            // Selecting first lets the server resync the old hand back.
-            boolean swapped = swapItemToMainHand(stack.copy(), mc, hotbarSlot);
-            if (swapped) {
-                setHotbarSlot(hotbarSlot, inventory);
-            }
-            return swapped;
+            int menuSlot = player.inventoryMenu.findSlot(inventory, sourceSlot).orElse(-1);
+            if (menuSlot < 0 || !swapIntoHand(player, menuSlot, hotbarSlot)) return false;
+            setHotbarSlot(hotbarSlot, inventory);
+            return true;
         } else {
             showMessageWithCooldown(Message.MessageType.WARNING, "litematica.message.warn.pickblock.no_suitable_slot_found");
             return false;
         }
-    }
-
-    public static boolean swapItemToMainHand(ItemStack stackReference, Minecraft mc) {
-        Player player = mc.player;
-        if (player == null) return false;
-        return swapItemToMainHand(stackReference, mc, getSelectedSlot(player.getInventory()));
-    }
-
-    public static boolean swapItemToMainHand(ItemStack stackReference, Minecraft mc, int targetHotbarSlot) {
-        Player player = mc.player;
-        if (player == null) return false;
-        if (player.containerMenu != player.inventoryMenu) return false;
-
-        boolean b = fi.dy.masa.malilib.util.InventoryUtils.areStacksEqualIgnoreNbt(stackReference, player.getMainHandItem());
-        if (b) {
-            return false;
-        }
-
-        int slot = fi.dy.masa.malilib.util.InventoryUtils.findSlotWithItem(player.inventoryMenu, stackReference, true);
-        if (slot != -1) {
-            ClientPacketListener connection = client.getConnection();
-            if (connection == null) {
-                return false;
-            }
-            int currentHotbarSlot = targetHotbarSlot;
-            if (Configs.Placement.PRINT_USE_PACKET.getBooleanValue()
-                    || ServuxHandItemConfirmation.isEnabled()) {
-                NonNullList<Slot> slots = player.inventoryMenu.slots;
-                int totalSlots = slots.size();
-                List<ItemStack> copies = Lists.newArrayListWithCapacity(totalSlots);
-                for (Slot slotItem : slots) {
-                    copies.add(slotItem.getItem().copy());
-                }
-
-                // Same order as MultiPlayerGameMode#handleContainerInput:
-                // apply locally first, then describe the post-click state.
-                player.inventoryMenu.clicked(slot, currentHotbarSlot, ContainerInput.SWAP, player);
-
-                Int2ObjectMap<HashedStack> changedSlots = new Int2ObjectOpenHashMap<>();
-
-                for (int j = 0; j < totalSlots; j++) {
-                    ItemStack original = copies.get(j);
-                    ItemStack current = slots.get(j).getItem();
-                    if (!ItemStack.matches(original, current)) {
-                        changedSlots.put(j, HashedStack.create(current, connection.decoratedHashOpsGenenerator()));
-                    }
-                }
-
-                HashedStack hashedStack = HashedStack.create(player.inventoryMenu.getCarried(), connection.decoratedHashOpsGenenerator());
-                ServerboundContainerClickPacket packet = new ServerboundContainerClickPacket(
-                        player.inventoryMenu.containerId,
-                        player.inventoryMenu.getStateId(),
-                        Shorts.checkedCast(slot),
-                        SignedBytes.checkedCast(currentHotbarSlot),
-                        ContainerInput.SWAP,
-                        changedSlots,
-                        hashedStack
-                );
-                ServuxHandItemConfirmation.recordInventorySwitchPacket(packet);
-                connection.send(packet);
-            } else {
-                if (client.gameMode != null) {
-                    client.gameMode.handleContainerInput(player.inventoryMenu.containerId, slot, currentHotbarSlot, ContainerInput.SWAP, player);
-                }
-            }
-            return true;
-        }
-        return false;
     }
 
     /**
@@ -273,61 +195,37 @@ public class InventoryUtils {
             return false;
         }
 
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return false;
-
-        // 4. 发送交换数据包（复用原有配置，目标槽位固定为40）
-        if (Configs.Placement.PRINT_USE_PACKET.getBooleanValue()) {
-            NonNullList<Slot> slots = player.inventoryMenu.slots;
-            int totalSlots = slots.size();
-            List<ItemStack> copies = Lists.newArrayListWithCapacity(totalSlots);
-            for (Slot slotItem : slots) {
-                copies.add(slotItem.getItem().copy());
-            }
-
-            // Same order as the vanilla client: apply locally, then snapshot.
-            player.inventoryMenu.clicked(sourceSlot, OFFHAND_SLOT_INDEX, ContainerInput.SWAP, player);
-
-            // 版本兼容的快照对象
-            Int2ObjectMap<HashedStack> snapshot = new Int2ObjectOpenHashMap<>();
-
-            // 构建库存快照
-            for (int j = 0; j < totalSlots; j++) {
-                ItemStack original = copies.get(j);
-                ItemStack current = slots.get(j).getItem();
-                if (!ItemStack.matches(original, current)) {
-                    snapshot.put(j, HashedStack.create(current, connection.decoratedHashOpsGenenerator()));
-                }
-            }
-
-            // 发送SWAP数据包到副手槽位40
-            HashedStack hashedStack = HashedStack.create(player.inventoryMenu.getCarried(), connection.decoratedHashOpsGenenerator());
-            connection.send(new ServerboundContainerClickPacket(
-                    player.inventoryMenu.containerId,
-                    player.inventoryMenu.getStateId(),
-                    Shorts.checkedCast(sourceSlot),
-                    SignedBytes.checkedCast(OFFHAND_SLOT_INDEX), // 目标：副手槽位40
-                    ContainerInput.SWAP,
-                    snapshot,
-                    hashedStack
-            ));
-        } else {
-            // 不使用数据包：本地直接交换到副手
-            if (client.gameMode != null) {
-                client.gameMode.handleContainerInput(
-                        player.inventoryMenu.containerId,
-                        sourceSlot,
-                        OFFHAND_SLOT_INDEX, // 目标：副手槽位40
-                        ContainerInput.SWAP,
-                        player
-                );
-            }
-        }
-
-        return true;
+        return swapIntoHand(player, sourceSlot, OFFHAND_SLOT_INDEX);
     }
 
-    // ========== 新增：副手核心方法（无选中格子逻辑） ==========
+    private static boolean swapIntoHand(Player player, int menuSlot, int targetSlot) {
+        ClientPacketListener connection = client.getConnection();
+        if (connection == null || client.gameMode == null) return false;
+        boolean confirm = targetSlot != OFFHAND_SLOT_INDEX && ServuxHandItemConfirmation.isEnabled();
+        var menu = player.inventoryMenu;
+        if (!Configs.Placement.PRINT_USE_PACKET.getBooleanValue() && !confirm) {
+            client.gameMode.handleContainerInput(menu.containerId, menuSlot, targetSlot, ContainerInput.SWAP, player);
+            return true;
+        }
+
+        // 与原版一致，先本地点击，再根据点击后的槽位、光标物品和 stateId 构造数据包。
+        List<ItemStack> before = menu.slots.stream().map(slot -> slot.getItem().copy()).toList();
+        menu.clicked(menuSlot, targetSlot, ContainerInput.SWAP, player);
+        Int2ObjectMap<HashedStack> changed = new Int2ObjectOpenHashMap<>();
+        for (int i = 0; i < before.size(); i++) {
+            ItemStack current = menu.slots.get(i).getItem();
+            if (!ItemStack.matches(before.get(i), current)) {
+                changed.put(i, HashedStack.create(current, connection.decoratedHashOpsGenenerator()));
+            }
+        }
+        ServerboundContainerClickPacket packet = new ServerboundContainerClickPacket(
+                menu.containerId, menu.getStateId(), Shorts.checkedCast(menuSlot),
+                SignedBytes.checkedCast(targetSlot), ContainerInput.SWAP, changed,
+                HashedStack.create(menu.getCarried(), connection.decoratedHashOpsGenenerator()));
+        if (confirm) ServuxHandItemConfirmation.recordInventorySwitchPacket(packet);
+        connection.send(packet);
+        return true;
+    }
 
     private static void showMessageWithCooldown(Message.MessageType type, String messageKey) {
         long currentTime = System.currentTimeMillis();

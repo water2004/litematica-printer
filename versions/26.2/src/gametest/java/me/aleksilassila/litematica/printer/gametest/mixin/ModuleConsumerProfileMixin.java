@@ -66,10 +66,7 @@ public abstract class ModuleConsumerProfileMixin {
     }
 
     @Inject(method = "executePreparedPooledJob", at = @At("HEAD"))
-    private void beginConsumerExecution(
-            BlockPos pos,
-            TransactionKey expectedKey,
-            CallbackInfo callback) {
+    private void beginConsumerExecution(CallbackInfo callback) {
         if (litematicaPrinter$isProfiledPrint()) {
             litematicaPrinter$executionStarted = System.nanoTime();
             FullPrintProfileMetrics.beginConsumerAttempt();
@@ -77,10 +74,7 @@ public abstract class ModuleConsumerProfileMixin {
     }
 
     @Inject(method = "executePreparedPooledJob", at = @At("RETURN"))
-    private void finishConsumerExecution(
-            BlockPos pos,
-            TransactionKey expectedKey,
-            CallbackInfo callback) {
+    private void finishConsumerExecution(CallbackInfo callback) {
         long started = litematicaPrinter$executionStarted;
         litematicaPrinter$executionStarted = 0L;
         if (started != 0L) {

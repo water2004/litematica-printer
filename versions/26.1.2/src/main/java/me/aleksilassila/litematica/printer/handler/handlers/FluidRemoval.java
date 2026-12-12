@@ -123,7 +123,7 @@ public class FluidRemoval extends Module {
                     MaterialPreparation.prepare(player, fillItems.toArray(new Item[0]));
             if (switchResult != MaterialPreparation.Result.READY) {
                 if (switchResult.isWaiting()) {
-                    enterWaiting(blockPos, switchResult.waitingReason());
+                    enterWaiting(switchResult.waitingReason());
                     skipIteration.set(true);
                     return;
                 }

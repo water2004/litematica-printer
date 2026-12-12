@@ -27,6 +27,10 @@ public final class ChainVeinCompat {
         return ModUtils.isChainVeinLoaded();
     }
 
+    public static boolean hasPendingMineJobs() {
+        return isAvailable() && Loaded.hasPendingMineJobs();
+    }
+
     public static boolean canBreakBlock(BlockPos pos) {
         if (!isAvailable() || MC.level == null || MC.player == null || MC.gameMode == null || pos == null) {
             return false;
@@ -52,6 +56,10 @@ public final class ChainVeinCompat {
     }
 
     private static final class Loaded {
+        private static boolean hasPendingMineJobs() {
+            return ChainVeinClientApi.hasPendingMineJobs();
+        }
+
         private static int queueBreaks(List<BlockPos> positions) {
             return ChainVeinClientApi.queueMineJobs(MC, positions);
         }

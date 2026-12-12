@@ -11,6 +11,7 @@ import me.aleksilassila.litematica.printer.core.status.PrinterWaitReason;
 import me.aleksilassila.litematica.printer.enums.ScanState;
 import me.aleksilassila.litematica.printer.handler.handlers.*;
 import me.aleksilassila.litematica.printer.handler.search.AsyncSearchCoordinator;
+import me.aleksilassila.litematica.printer.interfaces.compat.ChainVeinCompat;
 import me.aleksilassila.litematica.printer.interfaces.compat.QuickShulkerCompat;
 import me.aleksilassila.litematica.printer.interfaces.compat.TakeItOutCompat;
 import me.aleksilassila.litematica.printer.printer.ActionManager;
@@ -72,6 +73,8 @@ public class ModuleManager {
 
         MissingMaterialTracker.getInstance().startCycle();
 
+        // 客户端挖掘会跨 tick 使用主手；服务端直发批次不占用客户端队列。
+        if (ChainVeinCompat.hasPendingMineJobs()) return;
         if (ActionManager.INSTANCE.sendQueue(mc.player).needWaitModifyLook) {
             return;
         }
@@ -90,6 +93,7 @@ public class ModuleManager {
                 }
             }
             module.tick();
+            if (module == PRINT && ChainVeinCompat.hasPendingMineJobs()) return;
         }
     }
 
@@ -118,6 +122,7 @@ public class ModuleManager {
                     ? PrinterStatus.WAITING_FOR_SHULKER
                     : PrinterStatus.WAITING_FOR_CONTAINER;
         }
+        if (ChainVeinCompat.hasPendingMineJobs()) return PrinterStatus.WAITING_FOR_WORLD;
         if (ActionManager.INSTANCE.needWaitModifyLook) {
             return PrinterStatus.WAITING_FOR_LOOK;
         }

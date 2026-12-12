@@ -276,52 +276,41 @@ public class Print extends Module {
             ArrayDeque<BlockPos> bucket,
             int maxExecs,
             AtomicReference<Boolean> skipIteration) {
+        if (key.category() != TransactionKey.Category.CHAIN_BREAK) {
+            return executeBucketDefault(key, bucket, maxExecs, skipIteration);
+        }
+
         List<BlockPos> readyBreaks = new ArrayList<>(Math.min(maxExecs, 64));
         int attempted = 0;
-
-        while (attempted < maxExecs
-                && !bucket.isEmpty()
+        while (attempted < maxExecs && !bucket.isEmpty()
                 && !shouldStopJobTransaction(skipIteration)) {
-            BlockPos pos = jobPool.pollFromBucket(key, bucket);
-            if (pos == null) break;
+            BlockPos pos = bucket.getFirst();
             if (!prepareMatchingPooledJob(pos, key)) {
+                jobPool.pollFromBucket(key, bucket);
                 reportPooledJob(pos, false);
                 continue;
             }
-            attempted++;
-            if (action instanceof ChainBreakAction) {
-                // ChainVein's client fallback mines with the current main hand.
-                // Resolve the tool before queueing so stone is not mined with a
-                // building block or an empty hand.
-                Item[] breakTools = MaterialPreparation.findHarvestTools(
-                        player, level.getBlockState(pos));
-                if (breakTools.length == 0) {
-                    readyBreaks.add(pos);
-                } else if (!readyBreaks.isEmpty()) {
-                    // Keep one queued batch on one tool; the scanner re-adds
-                    // this position after the current batch is mined.
-                    break;
-                } else {
-                    MaterialPreparation.Result breakSwitch =
-                            MaterialPreparation.prepare(player, breakTools);
-                    if (breakSwitch == MaterialPreparation.Result.READY) {
-                        readyBreaks.add(pos);
-                    } else {
-                        reportPooledJob(pos, false);
-                        if (breakSwitch == MaterialPreparation.Result.UNAVAILABLE) {
-                            setCooldown(pos, ConfigUtils.getBreakCooldown());
-                            addHighlight(pos, HighlightType.FAILED);
-                            recordMissingMaterial(breakTools);
-                        } else {
-                            enterWaiting(pos, breakSwitch.waitingReason());
-                            skipIteration.set(true);
-                        }
-                        break;
-                    }
-                }
-            } else {
-                executePreparedPooledJob(pos, key);
+
+            // 提交前不换掉本批使用的工具；不同工具的作业留给下一批。
+            if (!readyBreaks.isEmpty() && !MaterialPreparation.canHarvest(player, ctx.currentState)) {
+                break;
             }
+            MaterialPreparation.Result result =
+                    MaterialPreparation.prepareHarvestTool(player, ctx.currentState);
+            if (result.isWaiting()) {
+                enterWaiting(result.waitingReason());
+                reportPooledJob(pos, false);
+                break;
+            }
+            jobPool.pollFromBucket(key, bucket);
+            attempted++;
+            if (result == MaterialPreparation.Result.UNAVAILABLE) {
+                setCooldown(pos, ConfigUtils.getBreakCooldown());
+                addHighlight(pos, HighlightType.FAILED);
+                reportPooledJob(pos, false);
+                continue;
+            }
+            readyBreaks.add(pos);
         }
 
         int queued = ChainVeinCompat.queueBreaks(readyBreaks);
@@ -372,7 +361,7 @@ public class Print extends Module {
         MaterialPreparation.Result switchResult = MaterialPreparation.prepare(player, reqItems);
         if (switchResult != MaterialPreparation.Result.READY) {
             if (switchResult.isWaiting()) {
-                enterWaiting(blockPos, switchResult.waitingReason());
+                enterWaiting(switchResult.waitingReason());
                 skipIteration.set(true);
                 return;
             }

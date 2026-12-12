@@ -112,7 +112,7 @@ abstract class MaterialPlacementModule extends Module {
                     MaterialPreparation.prepare(player, this.materialItems);
             if (switchResult != MaterialPreparation.Result.READY) {
                 if (switchResult.isWaiting()) {
-                    enterWaiting(blockPos, switchResult.waitingReason());
+                    enterWaiting(switchResult.waitingReason());
                     skipIteration.set(true);
                     return;
                 }

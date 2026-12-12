@@ -12,14 +12,12 @@ import me.aleksilassila.litematica.printer.core.network.HandConfirmationGate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -35,7 +33,7 @@ public final class ServuxHandItemConfirmation {
     private static final HandConfirmationGate GATE =
             new HandConfirmationGate(QUERY_RETRY_MILLIS);
     private static final Minecraft CLIENT = Minecraft.getInstance();
-    private static final List<Packet<?>> SWITCH_PACKETS = new ArrayList<>();
+    private static ServerboundContainerClickPacket pendingSwap;
 
     private static Object sessionLevel;
     private static int sessionEntityId = Integer.MIN_VALUE;
@@ -62,8 +60,11 @@ public final class ServuxHandItemConfirmation {
 
         Set<String> acceptedIds = itemIds(acceptedItems);
         String localItemId = itemId(player.getMainHandItem());
-        if (desiredHotbarSlot < 0) {
-            desiredHotbarSlot = player.getInventory().getSelectedSlot();
+        int selected = player.getInventory().getSelectedSlot();
+        if (desiredHotbarSlot != selected) {
+            GATE.invalidate();
+            if (desiredHotbarSlot >= 0) pendingSwap = null;
+            desiredHotbarSlot = selected;
         }
         expectedItemIds = acceptedIds;
 
@@ -82,6 +83,7 @@ public final class ServuxHandItemConfirmation {
         } else if (!servuxAvailable) {
             warnUnavailable();
         }
+        if (decision.status() == HandConfirmationGate.Status.CONFIRMED) pendingSwap = null;
         return decision.status();
     }
 
@@ -102,33 +104,20 @@ public final class ServuxHandItemConfirmation {
         }
     }
 
-    public static synchronized void beginSwitch() {
-        GATE.invalidate();
-        SWITCH_PACKETS.clear();
-        desiredHotbarSlot = -1;
-        mismatchServerSelectedSlot = -1;
-        mismatchDesiredSlotItem = AIR_ID;
+    public static synchronized void beginSwitch(LocalPlayer player) {
+        ensureSession(player);
+        invalidate();
     }
 
-    public static synchronized void recordSelectedSlotPacket(
-            int hotbarSlot, Packet<?> packet) {
-        desiredHotbarSlot = hotbarSlot;
-        if (packet != null) {
-            SWITCH_PACKETS.add(packet);
-        }
-    }
-
-    public static synchronized void recordInventorySwitchPacket(Packet<?> packet) {
-        if (packet != null) {
-            SWITCH_PACKETS.add(packet);
-        }
+    public static synchronized void recordInventorySwitchPacket(ServerboundContainerClickPacket packet) {
+        pendingSwap = packet;
     }
 
     /**
      * Replays only the portions that the authoritative response shows are still missing.
      */
     public static synchronized void retrySwitch(LocalPlayer player) {
-        if (CLIENT.getConnection() == null) {
+        if (CLIENT.getConnection() == null || player.getInventory().getSelectedSlot() != desiredHotbarSlot) {
             GATE.markSwitchRetried();
             return;
         }
@@ -138,19 +127,12 @@ public final class ServuxHandItemConfirmation {
         boolean targetAlreadyInDesiredSlot =
                 expectedItemIds.contains(mismatchDesiredSlotItem);
 
-        if (SWITCH_PACKETS.isEmpty()) {
-            CLIENT.getConnection().send(new ServerboundSetCarriedItemPacket(
-                    player.getInventory().getSelectedSlot()));
-        } else {
-            for (Packet<?> packet : SWITCH_PACKETS) {
-                if (packet instanceof ServerboundSetCarriedItemPacket) {
-                    if (selectedSlotWrong) {
-                        CLIENT.getConnection().send(packet);
-                    }
-                } else if (!targetAlreadyInDesiredSlot) {
-                    CLIENT.getConnection().send(packet);
-                }
-            }
+        // SWAP 自身不是幂等操作。目标槽已有正确物品时只能补发选栏包。
+        if (pendingSwap != null && !targetAlreadyInDesiredSlot) {
+            CLIENT.getConnection().send(pendingSwap);
+        }
+        if (selectedSlotWrong) {
+            CLIENT.getConnection().send(new ServerboundSetCarriedItemPacket(desiredHotbarSlot));
         }
 
         mismatchServerSelectedSlot = -1;
@@ -160,13 +142,15 @@ public final class ServuxHandItemConfirmation {
 
     public static synchronized void invalidate() {
         GATE.invalidate();
+        pendingSwap = null;
+        desiredHotbarSlot = -1;
         mismatchServerSelectedSlot = -1;
         mismatchDesiredSlotItem = AIR_ID;
     }
 
     public static synchronized void reset() {
         GATE.reset();
-        SWITCH_PACKETS.clear();
+        pendingSwap = null;
         sessionLevel = null;
         sessionEntityId = Integer.MIN_VALUE;
         desiredHotbarSlot = -1;

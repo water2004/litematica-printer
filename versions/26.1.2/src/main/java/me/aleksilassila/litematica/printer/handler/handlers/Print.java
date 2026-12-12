@@ -276,24 +276,41 @@ public class Print extends Module {
             ArrayDeque<BlockPos> bucket,
             int maxExecs,
             AtomicReference<Boolean> skipIteration) {
+        if (key.category() != TransactionKey.Category.CHAIN_BREAK) {
+            return executeBucketDefault(key, bucket, maxExecs, skipIteration);
+        }
+
         List<BlockPos> readyBreaks = new ArrayList<>(Math.min(maxExecs, 64));
         int attempted = 0;
-
-        while (attempted < maxExecs
-                && !bucket.isEmpty()
+        while (attempted < maxExecs && !bucket.isEmpty()
                 && !shouldStopJobTransaction(skipIteration)) {
-            BlockPos pos = jobPool.pollFromBucket(key, bucket);
-            if (pos == null) break;
+            BlockPos pos = bucket.getFirst();
             if (!prepareMatchingPooledJob(pos, key)) {
+                jobPool.pollFromBucket(key, bucket);
                 reportPooledJob(pos, false);
                 continue;
             }
-            attempted++;
-            if (action instanceof ChainBreakAction) {
-                readyBreaks.add(pos);
-            } else {
-                executePreparedPooledJob(pos, key);
+
+            // 提交前不换掉本批使用的工具；不同工具的作业留给下一批。
+            if (!readyBreaks.isEmpty() && !MaterialPreparation.canHarvest(player, ctx.currentState)) {
+                break;
             }
+            MaterialPreparation.Result result =
+                    MaterialPreparation.prepareHarvestTool(player, ctx.currentState);
+            if (result.isWaiting()) {
+                enterWaiting(result.waitingReason());
+                reportPooledJob(pos, false);
+                break;
+            }
+            jobPool.pollFromBucket(key, bucket);
+            attempted++;
+            if (result == MaterialPreparation.Result.UNAVAILABLE) {
+                setCooldown(pos, ConfigUtils.getBreakCooldown());
+                addHighlight(pos, HighlightType.FAILED);
+                reportPooledJob(pos, false);
+                continue;
+            }
+            readyBreaks.add(pos);
         }
 
         int queued = ChainVeinCompat.queueBreaks(readyBreaks);
@@ -344,7 +361,7 @@ public class Print extends Module {
         MaterialPreparation.Result switchResult = MaterialPreparation.prepare(player, reqItems);
         if (switchResult != MaterialPreparation.Result.READY) {
             if (switchResult.isWaiting()) {
-                enterWaiting(blockPos, switchResult.waitingReason());
+                enterWaiting(switchResult.waitingReason());
                 skipIteration.set(true);
                 return;
             }
