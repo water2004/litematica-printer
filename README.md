@@ -3,7 +3,7 @@
 [简体中文](README_zh.md)
 
 [![GitHub release](https://img.shields.io/github/v/release/water2004/litematica-printer?include_prereleases)](https://github.com/water2004/litematica-printer/releases)
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%2026.2%20%7C%2026.3-blue)](#download)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%2026.2%20%7C%2026.3%20%7C%2026.4-blue)](#download)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE.md)
 
 > [!IMPORTANT]
@@ -30,8 +30,9 @@ Download the jar matching your Minecraft version from [GitHub Releases](https://
 | 26.1.2 | `litematica-printer-<version>+26.1.2.jar` |
 | 26.2 | `litematica-printer-<version>+26.2.jar` |
 | 26.3 | `litematica-printer-<version>+26.3.jar` |
+| 26.4 | `litematica-printer-<version>+26.4.jar` |
 
-These three Minecraft versions are built and tested. The upstream project and this fork use the same mod id, `litematica-printer`, so do not install both at the same time.
+These four Minecraft versions are built and tested. The upstream project and this fork use the same mod id, `litematica-printer`, so do not install both at the same time.
 
 Back up important worlds and inventories before using automated placement or breaking features.
 
@@ -44,7 +45,9 @@ Install these client-side dependencies for the same Minecraft version:
 - [MaLiLib](https://modrinth.com/mod/malilib)
 - [Litematica](https://modrinth.com/mod/litematica)
 
-The tested baselines are MaLiLib `0.28.8` with Litematica `0.27.9` on Minecraft 26.1.2, MaLiLib `0.29.2` with Litematica `0.28.3` on 26.2, and MaLiLib `0.30.1` with Litematica `0.29.0` on 26.3. Compatible newer Litematica releases may also work within the declared Minecraft range.
+The tested baselines are MaLiLib `0.28.8` with Litematica `0.27.9` on Minecraft 26.1.2, MaLiLib `0.29.2` with Litematica `0.28.3` on 26.2, MaLiLib `0.30.1` with Litematica `0.29.0` on 26.3, and MaLiLib `0.31.0` with Litematica `0.30.0` on 26.4. Compatible newer Litematica releases may also work within the declared Minecraft range.
+
+The optional integration tests on 26.4 use ChainVeinFabric `4.2.0` and Quick Shulker `4.0.1+26.4`.
 
 ## Optional integrations
 
@@ -56,7 +59,7 @@ The base placement, filling, and fluid-removal features do not require the integ
 | [Quick Shulker](https://github.com/water2004/quickshulker) | Retrieve required materials from carried shulker boxes. The direct screen-independent protocol is used when supported; the legacy screen path remains isolated for compatible older releases. Use matching Quick Shulker client and server versions. |
 | AxShulkers or TakeItOut | Alternative server-backed shulker material sources selectable in the printer settings. |
 | [Servux](https://modrinth.com/mod/servux) | Litematica Easy Place protocol support and optional server-authoritative held-item confirmation. |
-| [Fabric-Bedrock-Miner](https://modrinth.com/mod/fabric-bedrock-miner) (`bedrock-miner`), [Bedrock Miner](https://modrinth.com/mod/next-fabric-bedrock-miner) by bunnyi116 (`bedrockminer`), or [BlockMiner](https://github.com/z7087/blockminer) (`blockminer`) | Executes jobs produced by the bedrock-breaking mode. Use a build matching your Minecraft version. All three integrations are tested on 26.3, including bunnyi116's Bedrock Miner 1.6.2. |
+| [Fabric-Bedrock-Miner](https://modrinth.com/mod/fabric-bedrock-miner) (`bedrock-miner`), [Bedrock Miner](https://modrinth.com/mod/next-fabric-bedrock-miner) by bunnyi116 (`bedrockminer`), or [BlockMiner](https://github.com/z7087/blockminer) (`blockminer`) | Executes jobs produced by the bedrock-breaking mode. Use a build matching your Minecraft version. All three integrations are tested on 26.3, including bunnyi116's Bedrock Miner 1.6.2. On 26.4, use Fabric-Bedrock-Miner `2.0.12+26.4` with Fabric Loader `0.20.1` or later. |
 
 All integrations are capability-detected. Features that depend on a missing integration stay disabled or are skipped; normal printing remains available.
 
@@ -195,8 +198,9 @@ On Windows, use `gradlew.bat build`. Version-specific jars are written to:
 - `versions/26.1.2/build/libs/`
 - `versions/26.2/build/libs/`
 - `versions/26.3/build/libs/`
+- `versions/26.4/build/libs/`
 
-Minecraft-independent scheduling code lives in `core/`; each directory under `versions/` contains its own Minecraft adapter. Tags matching `v*` on `main` run GameTests, build all three jars, and publish the corresponding GitHub Release. Targeted hotfix jars can be added manually to an existing Release after local verification.
+Minecraft-independent scheduling code lives in `core/`; each directory under `versions/` contains its own Minecraft adapter. Tags matching `v*` on `main` run GameTests, build all four jars, and publish the corresponding GitHub Release. Targeted hotfix jars can be added manually to an existing Release after local verification.
 
 ## Code organization
 
@@ -216,7 +220,7 @@ Workers read captured snapshots, never live Minecraft worlds. Consumers revalida
 Run `./gradlew :core:test` for pure-core tests. Client GameTests are opt-in, for example:
 
 ```bash
-./gradlew :26.3:runClientGameTest -PprinterGameTest=true -PprinterGameTestChainVein=true -PprinterGameTestQuickShulker=none
+./gradlew :26.4:runClientGameTest -PprinterGameTest=true -PprinterGameTestChainVein=true -PprinterGameTestQuickShulker=none
 ```
 
 Use `direct` or `legacy` instead of `none` to exercise shulker integration with the release dependencies in that version's `gradle.properties`. The GameTest READMEs document opt-in stress diagnostics and known failure observations; these are not automatically promoted to passing regression expectations.

@@ -3,7 +3,7 @@
 [English](README.md)
 
 [![GitHub release](https://img.shields.io/github/v/release/water2004/litematica-printer?include_prereleases)](https://github.com/water2004/litematica-printer/releases)
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%2026.2%20%7C%2026.3-blue)](#下载)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%2026.2%20%7C%2026.3%20%7C%2026.4-blue)](#下载)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE.md)
 
 > [!IMPORTANT]
@@ -20,8 +20,9 @@ Litematica Printer 四改版是 [Litematica](https://modrinth.com/mod/litematica
 | 26.1.2 | `litematica-printer-<版本>+26.1.2.jar` |
 | 26.2 | `litematica-printer-<版本>+26.2.jar` |
 | 26.3 | `litematica-printer-<版本>+26.3.jar` |
+| 26.4 | `litematica-printer-<版本>+26.4.jar` |
 
-目前构建和测试这三个游戏版本。上游项目与本项目使用相同的模组 ID `litematica-printer`，请勿同时安装。
+目前构建和测试这四个游戏版本。上游项目与本项目使用相同的模组 ID `litematica-printer`，请勿同时安装。
 
 使用自动放置或破坏功能前，请备份重要世界和物品。
 
@@ -34,7 +35,9 @@ Litematica Printer 四改版是 [Litematica](https://modrinth.com/mod/litematica
 - [MaLiLib](https://modrinth.com/mod/malilib)
 - [Litematica](https://modrinth.com/mod/litematica)
 
-Minecraft 26.1.2 的测试基线是 MaLiLib `0.28.8` 与 Litematica `0.27.9`；26.2 是 MaLiLib `0.29.2` 与 Litematica `0.28.3`；26.3 是 MaLiLib `0.30.1` 与 Litematica `0.29.0`。在声明的 Minecraft 范围内，兼容的较新 Litematica 版本也可能正常工作。
+Minecraft 26.1.2 的测试基线是 MaLiLib `0.28.8` 与 Litematica `0.27.9`；26.2 是 MaLiLib `0.29.2` 与 Litematica `0.28.3`；26.3 是 MaLiLib `0.30.1` 与 Litematica `0.29.0`；26.4 是 MaLiLib `0.31.0` 与 Litematica `0.30.0`。在声明的 Minecraft 范围内，兼容的较新 Litematica 版本也可能正常工作。
+
+26.4 的可选集成测试使用 ChainVeinFabric `4.2.0` 和 Quick Shulker `4.0.1+26.4`。
 
 ## 可选集成
 
@@ -46,7 +49,7 @@ Minecraft 26.1.2 的测试基线是 MaLiLib `0.28.8` 与 Litematica `0.27.9`；2
 | [Quick Shulker](https://github.com/water2004/quickshulker) | 从玩家携带的潜影盒中取出所需材料。支持时使用不打开界面的直接协议；兼容旧版时使用被隔离的旧界面路径。Quick Shulker 客户端与服务端应使用相互匹配的版本。 |
 | AxShulkers 或 TakeItOut | 可在打印机设置中选择的服务端潜影盒材料来源。 |
 | [Servux](https://modrinth.com/mod/servux) | Litematica 轻松放置协议，以及可选的服务端权威手持物品确认。 |
-| [Fabric-Bedrock-Miner](https://modrinth.com/mod/fabric-bedrock-miner)（`bedrock-miner`）、bunnyi116 的 [Bedrock Miner](https://modrinth.com/mod/next-fabric-bedrock-miner)（`bedrockminer`）或 [BlockMiner](https://github.com/z7087/blockminer)（`blockminer`） | 执行破基岩模式发现的作业。请安装与游戏版本匹配的构建。三个集成都已测试 26.3，包括 bunnyi116 的 Bedrock Miner 1.6.2。 |
+| [Fabric-Bedrock-Miner](https://modrinth.com/mod/fabric-bedrock-miner)（`bedrock-miner`）、bunnyi116 的 [Bedrock Miner](https://modrinth.com/mod/next-fabric-bedrock-miner)（`bedrockminer`）或 [BlockMiner](https://github.com/z7087/blockminer)（`blockminer`） | 执行破基岩模式发现的作业。请安装与游戏版本匹配的构建。三个集成都已测试 26.3，包括 bunnyi116 的 Bedrock Miner 1.6.2。26.4 请使用 Fabric-Bedrock-Miner `2.0.12+26.4`，它需要 Fabric Loader `0.20.1` 或更高版本。 |
 
 所有集成都通过能力探测启用。缺少集成时，对应功能会保持关闭或跳过，普通打印不受影响。
 
@@ -182,8 +185,9 @@ Windows 使用 `gradlew.bat build`。各版本 jar 输出到：
 - `versions/26.1.2/build/libs/`
 - `versions/26.2/build/libs/`
 - `versions/26.3/build/libs/`
+- `versions/26.4/build/libs/`
 
-与 Minecraft 无关的调度代码位于 `core/`；`versions/` 下各目录包含独立的 Minecraft 适配。`main` 上匹配 `v*` 的标签会自动运行 GameTest、构建三个 jar 并发布对应 GitHub Release；定向 hotfix 的 jar 可在本地验证后手动追加到现有 Release。
+与 Minecraft 无关的调度代码位于 `core/`；`versions/` 下各目录包含独立的 Minecraft 适配。`main` 上匹配 `v*` 的标签会自动运行 GameTest、构建四个 jar 并发布对应 GitHub Release；定向 hotfix 的 jar 可在本地验证后手动追加到现有 Release。
 
 ## 代码组织
 
@@ -203,7 +207,7 @@ Windows 使用 `gradlew.bat build`。各版本 jar 输出到：
 纯 core 测试使用 `./gradlew :core:test`。客户端 GameTest 按需启用，例如：
 
 ```bash
-./gradlew :26.3:runClientGameTest -PprinterGameTest=true -PprinterGameTestChainVein=true -PprinterGameTestQuickShulker=none
+./gradlew :26.4:runClientGameTest -PprinterGameTest=true -PprinterGameTestChainVein=true -PprinterGameTestQuickShulker=none
 ```
 
 将 `none` 换成 `direct` 或 `legacy`，即可使用各版本 `gradle.properties` 中的发布依赖测试潜影盒集成。GameTest 目录内的 README 记录了按需启用的压测诊断和已知失败现象；这些观察不会被直接当作成功回归预期。
