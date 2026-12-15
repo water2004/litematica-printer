@@ -151,23 +151,28 @@ repositories {
 // The old Masa/JitPack coordinates were not reliably resolvable on fresh CI
 // runners, even when a developer's local Gradle cache contained them.
 def malilibCoordinate = "maven.modrinth:malilib:${modConfig.prop('malilib_dependency')}"
-def litematicaCoordinate = "maven.modrinth:litematica:${modConfig.prop('litematica_dependency')}"
+def litematicaVersion = project.findProperty('litematica_modrinth_id') ?: modConfig.prop('litematica_dependency')
+def litematicaCoordinate = "maven.modrinth:litematica:${litematicaVersion}"
+def loaderVersion = modConfig.fabricLoaderVersion
+if (printerGameTest && gameTestBedrockMiner == 'fabric-bedrock-miner') {
+    loaderVersion = project.findProperty('fabric_bedrock_miner_loader') ?: loaderVersion
+}
 
 configurations.configureEach {
     resolutionStrategy {
-        force "net.fabricmc:fabric-loader:${modConfig.fabricLoaderVersion}"
+        force "net.fabricmc:fabric-loader:${loaderVersion}"
         force "com.terraformersmc:modmenu:${modConfig.prop('modmenu')}"
         force "maven.modrinth:malilib:${gameTestLitematicaOverride
                 ? gameTestMalilib : modConfig.prop('malilib_dependency')}"
         force "maven.modrinth:litematica:${gameTestLitematicaOverride
-                ? gameTestLitematica : modConfig.prop('litematica_dependency')}"
+                ? gameTestLitematica : litematicaVersion}"
     }
 }
 
 dependencies {
     implementation project(':core')
     minecraft "com.mojang:minecraft:${modConfig.mcVersion}"
-    implementation "net.fabricmc:fabric-loader:${modConfig.fabricLoaderVersion}"
+    implementation "net.fabricmc:fabric-loader:${loaderVersion}"
     implementation "net.fabricmc.fabric-api:fabric-api:${modConfig.fabricApiVersion}"
 
     def pinyinDependency = implementation("com.belerweb:pinyin4j:${modConfig.prop('pinyin_version')}")
