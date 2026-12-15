@@ -28,6 +28,15 @@ public final class SearchGeometry {
             boolean xIncrement,
             boolean yIncrement,
             boolean zIncrement) {
+        SearchBounds withinHeight(int bottom, int height) {
+            // Use an inclusive top even if a Level implementation exposes an exclusive getMaxY().
+            int lower = Math.max(minY, bottom);
+            int upper = Math.min(maxY, bottom + height - 1);
+            if (lower == minY && upper == maxY) return this;
+            return new SearchBounds(minX, lower, minZ, maxX, upper, maxZ,
+                    iterationOrder, xIncrement, yIncrement, zIncrement);
+        }
+
         public boolean contains(BlockPos pos) {
             return contains(pos.getX(), pos.getY(), pos.getZ());
         }

@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.SignalGetter;
+import org.jetbrains.annotations.Nullable;
 
 /** Round-local paged capture and immutable block views. */
 public final class SnapshotPages {
@@ -112,15 +113,13 @@ public final class SnapshotPages {
         }
 
         BlockState getBlockState(int x, int y, int z) {
-            return getBlockState(pageIndex(x, y, z), x, y, z);
+            BlockState state = capturedState(pageIndex(x, y, z), x, y, z);
+            return state == null ? fallback : state;
         }
 
         public boolean containsState(BlockPos pos) {
             int index = pageIndex(pos.getX(), pos.getY(), pos.getZ());
-            if (index < 0 || index >= slots.length) return false;
-            PageSlot slot = slots[index];
-            SnapshotPage page = slot == null ? null : slot.page;
-            return page != null && page.get(pos.getX(), pos.getY(), pos.getZ(), null) != null;
+            return capturedState(index, pos.getX(), pos.getY(), pos.getZ()) != null;
         }
 
         int pageIndex(int x, int y, int z) {
@@ -135,12 +134,13 @@ public final class SnapshotPages {
             return (pageX * pageCountY + pageY) * pageCountZ + pageZ;
         }
 
-        BlockState getBlockState(
+        @Nullable
+        BlockState capturedState(
                 int pageIndex, int x, int y, int z) {
-            if (pageIndex < 0 || pageIndex >= slots.length) return fallback;
+            if (pageIndex < 0 || pageIndex >= slots.length) return null;
             PageSlot slot = slots[pageIndex];
             SnapshotPage page = slot == null ? null : slot.page;
-            return page == null ? fallback : page.get(x, y, z, fallback);
+            return page == null ? null : page.get(x, y, z);
         }
 
         @Override
@@ -160,6 +160,7 @@ public final class SnapshotPages {
     }
 
     static final class SnapshotPage {
+        static final SnapshotPage EMPTY = new SnapshotPage(new BlockState[0], 0, 0, 0, 0, 0, 0);
         final BlockState[] states;
         final int minX;
         final int minY;
@@ -189,13 +190,14 @@ public final class SnapshotPages {
             return (long) sizeX * sizeY * sizeZ;
         }
 
-        BlockState get(int worldX, int worldY, int worldZ, BlockState fallback) {
+        @Nullable
+        BlockState get(int worldX, int worldY, int worldZ) {
             int x = worldX - minX;
             int y = worldY - minY;
             int z = worldZ - minZ;
             if (x < 0 || x >= sizeX || y < 0 || y >= sizeY
                     || z < 0 || z >= sizeZ) {
-                return fallback;
+                return null;
             }
             return states[(x * sizeY + y) * sizeZ + z];
         }
@@ -358,11 +360,15 @@ public final class SnapshotPages {
             int sizeX = maxX - minX + 1;
             int sizeY = maxY - minY + 1;
             int sizeZ = maxZ - minZ + 1;
-            BlockState[] states = new BlockState[
-                    Math.multiplyExact(Math.multiplyExact(sizeX, sizeY), sizeZ)];
+            if (sizeY <= 0) return SnapshotPage.EMPTY;
             var chunk = source.getChunk(
                     Math.floorDiv(minX, 16), Math.floorDiv(minZ, 16));
-            var section = chunk.getSection(chunk.getSectionIndex(minY));
+            // A schematic or blank chunk can have fewer sections than the level advertises.
+            int sectionIndex = chunk.getSectionIndex(minY);
+            if (sectionIndex < 0 || sectionIndex >= chunk.getSections().length) return SnapshotPage.EMPTY;
+            var section = chunk.getSection(sectionIndex);
+            BlockState[] states = new BlockState[
+                    Math.multiplyExact(Math.multiplyExact(sizeX, sizeY), sizeZ)];
             int index = 0;
             for (int x = minX; x <= maxX; x++) {
                 for (int y = minY; y <= maxY; y++) {

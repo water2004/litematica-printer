@@ -6,6 +6,7 @@ import fi.dy.masa.malilib.util.LayerMode;
 import me.aleksilassila.litematica.printer.config.Configs;
 import me.aleksilassila.litematica.printer.enums.SelectionType;
 import me.aleksilassila.litematica.printer.handler.ModuleManager;
+import me.aleksilassila.litematica.printer.handler.search.SearchHeightChecks;
 import me.aleksilassila.litematica.printer.printer.ActionManager;
 import me.aleksilassila.litematica.printer.utils.ServuxHandItemConfirmation;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -47,6 +48,7 @@ public final class StaleProducerJobGameTest implements FabricClientGameTest {
                     && client.player.getInventory().countItem(Items.DIRT) == MATERIAL_COUNT,
                     200);
 
+            context.runOnClient(SearchHeightChecks::verify);
             context.runOnClient(client -> configureAndPauseConsumer(client.player));
             context.waitFor(client -> ModuleManager.PRINT.getQueuedJobCount() == 2, 400);
 

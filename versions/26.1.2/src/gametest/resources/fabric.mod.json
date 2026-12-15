@@ -11,6 +11,7 @@
       "me.aleksilassila.litematica.printer.gametest.FluidRemovalGameTest",
       "me.aleksilassila.litematica.printer.gametest.SpawnProofingGameTest",
       "me.aleksilassila.litematica.printer.gametest.PlacementSafetyGameTest",
+      "me.aleksilassila.litematica.printer.gametest.PlacementReachGameTest",
       "me.aleksilassila.litematica.printer.gametest.BedrockIntegrationGameTest",
       "me.aleksilassila.litematica.printer.gametest.PacketLossReproductionGameTest",
       "me.aleksilassila.litematica.printer.gametest.QuickShulkerStressGameTest",

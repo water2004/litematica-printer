@@ -104,8 +104,8 @@ final class SearchRound implements AsyncRoundCoordinator.Round<SearchRound.WorkU
                         schematic, value -> new SnapshotPageCache(
                                 value,
                                 Blocks.AIR.defaultBlockState(),
-                                request.level().getMinY(),
-                                request.level().getHeight()));
+                                value.getMinY(),
+                                value.getHeight()));
                 requiredCache.include(request.bounds(), group.maxHalo());
             }
             group.initialize(currentCache, requiredCache);
@@ -357,11 +357,15 @@ final class SearchRound implements AsyncRoundCoordinator.Round<SearchRound.WorkU
                 SnapshotPageCache currentPages,
                 @Nullable SnapshotPageCache requiredPages) {
             CompiledShapeMask mask = shapeMask(geometry);
+            var bounds = geometry.bounds().withinHeight(currentPages.worldMinY, currentPages.height);
+            if (requiredPages != null) {
+                bounds = bounds.withinHeight(requiredPages.worldMinY, requiredPages.height);
+            }
             int originX = (int) Math.round(geometry.eyePos().x);
             int originY = (int) Math.round(geometry.eyePos().y);
             int originZ = (int) Math.round(geometry.eyePos().z);
             List<RelativeTile> relativeTiles =
-                    mask.orderedTiles(geometry.bounds());
+                    mask.orderedTiles(bounds);
             workspaces = targets.stream()
                     .map(RequestWork::workspace)
                     .toArray(CompiledWorkspace[]::new);
@@ -370,7 +374,7 @@ final class SearchRound implements AsyncRoundCoordinator.Round<SearchRound.WorkU
             for (RelativeTile relative : relativeTiles) {
                 TileSpec spec = relative.translateAndClip(
                         ordinal++, originX, originY, originZ,
-                        geometry.bounds());
+                        bounds);
                 if (spec == null) continue;
                 CoverageMode[] modes = new CoverageMode[targets.size()];
                 int consumers = 0;
@@ -385,8 +389,8 @@ final class SearchRound implements AsyncRoundCoordinator.Round<SearchRound.WorkU
                 PageRange pageRange = PageRange.around(
                         spec,
                         maxHalo,
-                        geometry.level().getMinY(),
-                        geometry.level().getMaxY());
+                        currentPages.worldMinY,
+                        currentPages.worldMinY + currentPages.height - 1);
                 PageWindow currentWindow = currentPages.register(
                         pageRange, consumers);
                 PageWindow requiredWindow = requiredPages == null

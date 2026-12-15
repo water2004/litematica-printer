@@ -6,6 +6,7 @@ import me.aleksilassila.litematica.printer.config.Configs;
 import me.aleksilassila.litematica.printer.mixin.extension.MultiPlayerGameModeExtension;
 import me.aleksilassila.litematica.printer.utils.BlockUtils;
 import me.aleksilassila.litematica.printer.utils.PacketUtils;
+import me.aleksilassila.litematica.printer.utils.PlayerUtils;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,7 +51,8 @@ public class ActionManager {
     }
 
     public ActionManager sendQueue(LocalPlayer player) {
-        if (target == null || side == null || hitModifier == null) {
+        // Rotation can defer this click to a later tick, after the player has moved.
+        if (target == null || side == null || hitModifier == null || !PlayerUtils.canReachClick(target)) {
             clearQueue();
             return this;
         }

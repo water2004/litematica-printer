@@ -274,25 +274,22 @@ final class MissingBlockPlacement {
                 return new Action().setSides(facing);
             }
             case RAIL -> {
-                Action action = new Action();
-                RailShape shape;
-                if (ctx.requiredState.getBlock() instanceof RailBlock)
-                    shape = ctx.requiredState.getValue(RailBlock.SHAPE);
-                else shape = ctx.requiredState.getValue(BlockStateProperties.RAIL_SHAPE_STRAIGHT);
-
-                switch (shape) {
-                    case EAST_WEST, ASCENDING_EAST -> action.setLookDirection(Direction.EAST);
-                    case NORTH_SOUTH, ASCENDING_NORTH -> action.setLookDirection(Direction.NORTH);
-                    case ASCENDING_WEST -> action.setLookDirection(Direction.WEST);
-                    case ASCENDING_SOUTH -> action.setLookDirection(Direction.SOUTH);
+                BaseRailBlock rail = (BaseRailBlock) ctx.getRequiredBlock();
+                RailShape shape = ctx.requiredState.getValue(rail.getShapeProperty());
+                Direction direction = switch (shape) {
+                    case EAST_WEST, ASCENDING_EAST -> Direction.EAST;
+                    case NORTH_SOUTH, ASCENDING_NORTH -> Direction.NORTH;
+                    case ASCENDING_WEST -> Direction.WEST;
+                    case ASCENDING_SOUTH -> Direction.SOUTH;
+                    default -> null;
+                };
+                if (direction == null) return new Action();
+                // canSurvive 只检查正下方；原版邻居更新还会让高端缺少支撑的斜轨掉落。
+                if (!ctx.isSnapshot() && shape.isSlope()
+                        && !Block.canSupportRigidBlock(ctx.getCurrentView(), ctx.blockPos.relative(direction))) {
+                    return null;
                 }
-                if (ctx.requiredState.getBlock() instanceof RailBlock) {
-                    if (shape == RailShape.SOUTH_EAST) {
-                        return action;
-                    }
-                    // TODO)) 完成这非常恶心的铁轨算法
-                }
-                return action;
+                return new Action().setLookDirection(direction);
             }
             case PISTON -> {
                 Direction facing = ctx.requiredState.getValue(BlockStateProperties.FACING);

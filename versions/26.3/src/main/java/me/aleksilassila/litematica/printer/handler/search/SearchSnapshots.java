@@ -75,11 +75,13 @@ public final class SearchSnapshots {
                 }
                 pos = null;
                 int pageIndex = tile.currentView.pageIndex(x, y, z);
-                currentState = tile.currentView.getBlockState(
+                currentState = tile.currentView.capturedState(
                         pageIndex, x, y, z);
                 requiredState = tile.includeRequired
-                        ? tile.requiredView.getBlockState(
+                        ? tile.requiredView.capturedState(
                                 pageIndex, x, y, z) : null;
+                // A missing section is not evidence that the destination or the schematic is air.
+                if (currentState == null || (tile.includeRequired && requiredState == null)) continue;
                 acceptedPositions++;
                 return true;
             }

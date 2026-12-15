@@ -46,18 +46,12 @@ public class PlayerUtils {
         return defaultRange;
     }
 
-    public static boolean isWithinBlockInteractionRange(LocalPlayer player, BlockPos blockPos, double additionalRange) {
-        double blockPosX = blockPos.getX();
-        double blockPosY = blockPos.getY();
-        double blockPosZ = blockPos.getZ();
-        double eyePosX = player.getX();
-        double eyePosZ = player.getZ();
-        double eyePosY = player.getEyeY();
-        double distance = getInteractionRange(5) + additionalRange;
-        double dx = Math.max(Math.max(blockPosX - eyePosX, eyePosX - (blockPosX + 1)), 0);
-        double dy = Math.max(Math.max(blockPosY - eyePosY, eyePosY - (blockPosY + 1)), 0);
-        double dz = Math.max(Math.max(blockPosZ - eyePosZ, eyePosZ - (blockPosZ + 1)), 0);
-        return dx * dx + dy * dy + dz * dz < distance * distance;
+    /** Match the server's use-item-on check unless the user requested extended server reach. */
+    public static boolean canReachClick(BlockPos clicked) {
+        LocalPlayer player = client.player;
+        if (player == null) return false;
+        return Configs.Core.WORK_RANGE.getDoubleValue() > player.blockInteractionRange() + 1.0
+                || player.isWithinBlockInteractionRange(clicked, 1.0);
     }
 
     // 离散球面：与预编译工作范围掩码使用完全相同的整数坐标语义。

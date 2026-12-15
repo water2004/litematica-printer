@@ -13,12 +13,15 @@ import me.aleksilassila.litematica.printer.handler.search.PlacementGuideTestAcce
 import me.aleksilassila.litematica.printer.printer.ActionManager;
 import me.aleksilassila.litematica.printer.printer.placement.PlacementGuide;
 import me.aleksilassila.litematica.printer.printer.PlacementSafety;
+import me.aleksilassila.litematica.printer.printer.SchematicBlockContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Items;
@@ -26,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.state.properties.WallSide;
 
 @SuppressWarnings("UnstableApiUsage")
@@ -33,6 +37,8 @@ public final class PlacementSafetyGameTest implements FabricClientGameTest {
     private static final BlockPos O = new BlockPos(0, 64, 0);
     private static final BlockPos P = O.west();
     private static final BlockPos CYCLE = O.south(2);
+    private static final BlockPos RAIL_SUPPORT = O.east(3).north(2);
+    private static final Block WHITE_GLASS = BuiltInRegistries.BLOCK.getValue(Identifier.parse("minecraft:white_stained_glass"));
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
 
@@ -55,7 +61,10 @@ public final class PlacementSafetyGameTest implements FabricClientGameTest {
             world.getConnection().waitForChunksDownload();
             context.waitFor(c -> c.player != null && !c.player.getAbilities().instabuild
                     && c.player.getInventory().countItem(Items.OBSERVER) == 16
-                    && c.level.getBlockState(O).isAir(), 200);
+                    && c.level.getBlockState(O).isAir()
+                    && c.level.getBlockState(RAIL_SUPPORT).is(WHITE_GLASS)
+                    && c.level.getBlockState(O.north(2)).is(Blocks.STONE_SLAB), 200);
+            context.runOnClient(PlacementSafetyGameTest::checkRailSupports);
             context.runOnClient(c -> configure(c.player));
             // Cyclic jobs must still be discovered. Safety is a live consumer decision.
             context.waitFor(c -> ModuleManager.PRINT.getQueuedJobCount() == 6, 400);
@@ -236,6 +245,32 @@ public final class PlacementSafetyGameTest implements FabricClientGameTest {
         return Blocks.OBSERVER.defaultBlockState().setValue(ObserverBlock.FACING, direction);
     }
 
+    private static void checkRailSupports(Minecraft client) {
+        var slopes = Map.of(RailShape.ASCENDING_EAST, Direction.EAST, RailShape.ASCENDING_WEST, Direction.WEST,
+                RailShape.ASCENDING_NORTH, Direction.NORTH, RailShape.ASCENDING_SOUTH, Direction.SOUTH);
+        for (Block block : new Block[] {Blocks.RAIL, Blocks.POWERED_RAIL, Blocks.DETECTOR_RAIL, Blocks.ACTIVATOR_RAIL}) {
+            var property = ((BaseRailBlock) block).getShapeProperty();
+            slopes.forEach((shape, direction) -> {
+                BlockState target = block.defaultBlockState().setValue(property, shape);
+                expectRail(client, O, target, false);
+                expectRail(client, RAIL_SUPPORT.relative(direction.getOpposite()), target, true);
+            });
+        }
+        BlockState rail = Blocks.RAIL.defaultBlockState();
+        expectRail(client, O.north(), rail.setValue(RailBlock.SHAPE, RailShape.ASCENDING_NORTH), false);
+        expectRail(client, O, rail, true);
+        expectRail(client, O, rail.setValue(RailBlock.SHAPE, RailShape.SOUTH_EAST), true);
+        expectRail(client, O.above(), rail, false);
+        System.out.println("[PlacementSafety] PASS ascending rail support: air, bottom slab, stained glass; flat and curved rails");
+    }
+
+    private static void expectRail(Minecraft client, BlockPos pos, BlockState target, boolean expected) {
+        var ctx = new SchematicBlockContext(client, client.level, SchematicWorldHandler.getSchematicWorld(),
+                pos, client.level.getBlockState(pos), target);
+        boolean allowed = new PlacementGuide(client).getAction(ctx) != null;
+        require(allowed == expected, "rail " + target + " at " + pos + ": expected allowed=" + expected);
+    }
+
     private static void prepare(TestSingleplayerContext world) {
         world.getServer().runOnServer(server -> {
             var level = server.overworld();
@@ -246,6 +281,8 @@ public final class PlacementSafetyGameTest implements FabricClientGameTest {
                 for (int y = 64; y <= 67; y++)
                     level.setBlockAndUpdate(new BlockPos(x, y, z), AIR);
             }
+            level.setBlockAndUpdate(RAIL_SUPPORT, WHITE_GLASS.defaultBlockState());
+            level.setBlockAndUpdate(O.north(2), Blocks.STONE_SLAB.defaultBlockState());
             player.getInventory().setItem(0, new ItemStack(Items.STONE, 16));
             player.getInventory().setItem(1, new ItemStack(Items.OBSERVER, 16));
             player.getInventory().setItem(2, new ItemStack(Items.PISTON, 16));

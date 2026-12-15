@@ -6,6 +6,7 @@ import me.aleksilassila.litematica.printer.interfaces.Implementation;
 import me.aleksilassila.litematica.printer.printer.ActionManager;
 import me.aleksilassila.litematica.printer.printer.PlayerLook;
 import me.aleksilassila.litematica.printer.utils.BlockUtils;
+import me.aleksilassila.litematica.printer.utils.PlayerUtils;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -116,19 +117,21 @@ public class Action {
         return this;
     }
 
+    protected boolean clicksTarget() {
+        return Configs.Print.PLACE_IN_AIR.getBooleanValue() && !requiresSupport;
+    }
+
     @SuppressWarnings("SequencedCollectionMethodCanBeUsed")
     public @Nullable Direction getValidSide(ClientLevel world, BlockPos pos) {
         Map<Direction, Vec3> sides = getSides();
+        if (clicksTarget()) {
+            return sides.isEmpty() || !PlayerUtils.canReachClick(pos) ? null : sides.keySet().iterator().next();
+        }
         List<Direction> validSides = new ArrayList<>();
         for (Direction side : sides.keySet()) {
             BlockPos neighborPos = pos.relative(side);
+            if (!PlayerUtils.canReachClick(neighborPos)) continue;
             BlockState neighborState = world.getBlockState(neighborPos);
-            if (Configs.Print.PLACE_IN_AIR.getBooleanValue() && !this.requiresSupport
-                // TODO: 没理解, 都凭空放置了, 还检查相邻方块类型？所以注释掉了
-                // && !Implementation.isInteractive(neighborState.getBlock())
-            ) {
-                return side;
-            }
             if (BlockUtils.canBeClicked(world, neighborPos) && !BlockUtils.isReplaceable(neighborState)) {
                 validSides.add(side);
             }
@@ -175,7 +178,7 @@ public class Action {
     }
 
     public Action queueAction(@NotNull BlockPos blockPos, @NotNull Direction side, boolean useShift, @NotNull LocalPlayer player) {
-        if (Configs.Print.PLACE_IN_AIR.getBooleanValue() && !this.requiresSupport) {
+        if (clicksTarget()) {
             ActionManager.INSTANCE.queueClick(
                     blockPos,
                     side.getOpposite(),
