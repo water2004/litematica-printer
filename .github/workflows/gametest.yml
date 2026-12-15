@@ -6,219 +6,14 @@ on:
 
 jobs:
   client-gametest:
-    name: MC ${{ matrix.minecraft }} / ChainVein ${{ matrix.chainvein }} / QuickShulker ${{ matrix.quickshulker }} / loss ${{ matrix.packetloss }} / Servux protocol ${{ matrix.servux }} / bedrock ${{ matrix.bedrockminer || 'none' }} / Litematica ${{ matrix.litematica || 'default' }}
+    name: MC ${{ matrix.minecraft }} / ${{ matrix.suite }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-          - minecraft: 26.1.2
-            chainvein: true
-            quickshulker: none
-            packetloss: false
-            servux: false
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: direct
-            packetloss: false
-            servux: false
-          - minecraft: 26.1.2
-            chainvein: true
-            quickshulker: direct
-            packetloss: false
-            servux: false
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: legacy
-            packetloss: false
-            servux: false
-          - minecraft: 26.1.2
-            chainvein: true
-            quickshulker: legacy
-            packetloss: false
-            servux: false
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: bedrockminer
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: blockminer
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: fabric-bedrock-miner
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-          - minecraft: 26.2
-            chainvein: true
-            quickshulker: none
-            packetloss: false
-            servux: false
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: direct
-            packetloss: false
-            servux: false
-          - minecraft: 26.2
-            chainvein: true
-            quickshulker: direct
-            packetloss: false
-            servux: false
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: legacy
-            packetloss: false
-            servux: false
-          - minecraft: 26.2
-            chainvein: true
-            quickshulker: legacy
-            packetloss: false
-            servux: false
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: direct
-            packetloss: true
-            servux: false
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: true
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: bedrockminer
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: blockminer
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: fabric-bedrock-miner
-          - minecraft: 26.3
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-          - minecraft: 26.3
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: blockminer
-          - minecraft: 26.3
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: bedrockminer
-          - minecraft: 26.3
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            bedrockminer: fabric-bedrock-miner
-          - minecraft: 26.3
-            chainvein: true
-            quickshulker: none
-            packetloss: false
-            servux: false
-          - minecraft: 26.3
-            chainvein: false
-            quickshulker: direct
-            packetloss: false
-            servux: false
-          - minecraft: 26.3
-            chainvein: true
-            quickshulker: direct
-            packetloss: false
-            servux: false
-          - minecraft: 26.3
-            chainvein: false
-            quickshulker: legacy
-            packetloss: false
-            servux: false
-          - minecraft: 26.3
-            chainvein: true
-            quickshulker: legacy
-            packetloss: false
-            servux: false
-          - minecraft: 26.3
-            chainvein: false
-            quickshulker: direct
-            packetloss: true
-            servux: false
-          - minecraft: 26.3
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: true
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            litematica: '0.27.9'
-            malilib: '0.28.8'
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            litematica: '0.27.10'
-            malilib: '0.28.8'
-          - minecraft: 26.1.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            litematica: '0.27.11'
-            malilib: '0.28.10'
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            litematica: '0.28.3'
-            malilib: '0.29.2'
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            litematica: '0.28.4'
-            malilib: '0.29.2'
-          - minecraft: 26.2
-            chainvein: false
-            quickshulker: none
-            packetloss: false
-            servux: false
-            litematica: '0.28.5'
-            malilib: '0.29.4'
+        minecraft: ['26.1.2', '26.2', '26.3', '26.4']
+        suite: [printer, shulker, compatibility]
 
     steps:
       - name: Checkout repository
@@ -239,41 +34,27 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      # Match the known-good ChainVeinFabric 26.3 client GameTest setup:
-      # SDL3 must use Mesa's software EGL path instead of the GLX visual.
-      - name: Install headless OpenGL runtime for Minecraft 26.3
-        if: matrix.minecraft == '26.3'
+      - name: Install Mesa software rendering for SDL and Vulkan
+        if: matrix.minecraft == '26.3' || matrix.minecraft == '26.4'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dri libglx-mesa0 mesa-utils
-          xvfb-run -a glxinfo -B
+          sudo apt-get install -y libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 xvfb
 
       - name: Run client GameTest
         env:
-          LIBGL_ALWAYS_SOFTWARE: ${{ matrix.minecraft == '26.3' && '1' || '' }}
-          MESA_LOADER_DRIVER_OVERRIDE: ${{ matrix.minecraft == '26.3' && 'llvmpipe' || '' }}
-          SDL_VIDEO_DRIVER: ${{ matrix.minecraft == '26.3' && 'x11' || '' }}
-          SDL_VIDEO_FORCE_EGL: ${{ matrix.minecraft == '26.3' && '1' || '' }}
-          SDL_VIDEO_X11_NODIRECTCOLOR: ${{ matrix.minecraft == '26.3' && '1' || '' }}
-        run: >-
-          timeout --signal=TERM 600s xvfb-run -a ./gradlew
-          ":${{ matrix.minecraft }}:runClientGameTest"
-          -PprinterGameTest=true
-          -PprinterGameTestChainVein=${{ matrix.chainvein }}
-          -PprinterGameTestQuickShulker=${{ matrix.quickshulker }}
-          -PprinterGameTestQuickShulkerPacketLoss=${{ matrix.packetloss }}
-          -PprinterGameTestServux=${{ matrix.servux }}
-          -PprinterGameTestBedrockMiner=${{ matrix.bedrockminer || 'none' }}
-          -PprinterGameTestLitematica=${{ matrix.litematica || 'default' }}
-          -PprinterGameTestMalilib=${{ matrix.malilib || 'default' }}
-          --no-daemon
-          --stacktrace
+          JAVA_TOOL_OPTIONS: ${{ matrix.minecraft == '26.4' && '-Drenderpearl.vulkan.allowcpudevice=true' || '' }}
+          LIBGL_ALWAYS_SOFTWARE: ${{ (matrix.minecraft == '26.3' || matrix.minecraft == '26.4') && '1' || '' }}
+          MESA_LOADER_DRIVER_OVERRIDE: ${{ (matrix.minecraft == '26.3' || matrix.minecraft == '26.4') && 'llvmpipe' || '' }}
+          SDL_VIDEO_DRIVER: ${{ (matrix.minecraft == '26.3' || matrix.minecraft == '26.4') && 'x11' || '' }}
+          SDL_VIDEO_FORCE_EGL: ${{ (matrix.minecraft == '26.3' || matrix.minecraft == '26.4') && '1' || '' }}
+          SDL_VIDEO_X11_NODIRECTCOLOR: ${{ (matrix.minecraft == '26.3' || matrix.minecraft == '26.4') && '1' || '' }}
+        run: bash .github/scripts/client-gametest.sh "${{ matrix.minecraft }}" "${{ matrix.suite }}"
 
       - name: Upload GameTest diagnostics
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: gametest-${{ matrix.minecraft }}-chain-${{ matrix.chainvein }}-quick-${{ matrix.quickshulker }}-loss-${{ matrix.packetloss }}-servux-${{ matrix.servux }}-bedrock-${{ matrix.bedrockminer || 'none' }}-litematica-${{ matrix.litematica || 'default' }}
+          name: gametest-${{ matrix.minecraft }}-${{ matrix.suite }}
           path: |
             versions/${{ matrix.minecraft }}/build/run/clientGameTest/logs/**
             versions/${{ matrix.minecraft }}/build/run/clientGameTest/crash-reports/**

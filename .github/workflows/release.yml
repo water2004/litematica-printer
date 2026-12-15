@@ -90,14 +90,10 @@ jobs:
         shell: bash
         run: |
           mkdir mod-jars
-          mapfile -t jars < <(find versions -type f -path '*/build/libs/litematica-printer-*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' | sort)
-          if [[ "${#jars[@]}" -ne 3 ]]; then
-            echo "Expected exactly 3 release jars (26.1.2, 26.2 and 26.3), found ${#jars[@]}." >&2
-            printf '%s\n' "${jars[@]}"
-            exit 1
-          fi
-          for jar in "${jars[@]}"; do
-              cp -p "$jar" mod-jars/
+          for mc in 26.1.2 26.2 26.3 26.4; do
+            jar="versions/$mc/build/libs/litematica-printer-${GITHUB_REF_NAME#v}+$mc.jar"
+            test -s "$jar" || { echo "Missing release jar: $jar" >&2; exit 1; }
+            cp -p "$jar" mod-jars/
           done
           ls -l mod-jars
 
