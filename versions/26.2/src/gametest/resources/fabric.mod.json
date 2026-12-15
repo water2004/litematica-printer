@@ -8,6 +8,7 @@
     "fabric-client-gametest": [
       "me.aleksilassila.litematica.printer.gametest.diagnostics.ColoredShulkerDiagnostic",
       "me.aleksilassila.litematica.printer.gametest.PrinterIntegrationGameTest",
+      "me.aleksilassila.litematica.printer.gametest.LegacyRecoveryGameTest",
       "me.aleksilassila.litematica.printer.gametest.QuickShulkerLifecycleGameTest",
       "me.aleksilassila.litematica.printer.gametest.FluidRemovalGameTest",
       "me.aleksilassila.litematica.printer.gametest.SpawnProofingGameTest",

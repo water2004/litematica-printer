@@ -33,10 +33,10 @@ import java.util.List;
 
 @SuppressWarnings("UnstableApiUsage")
 public final class PrinterIntegrationGameTest implements FabricClientGameTest {
-    private static final BlockPos PLACE_TARGET = new BlockPos(2, 64, 0);
+    static final BlockPos PLACE_TARGET = new BlockPos(2, 64, 0);
     private static final BlockPos BREAK_TARGET = new BlockPos(3, 64, 0);
-    private static final int MATERIAL_COUNT = 4;
-    private static final int MAIN_INVENTORY_SHULKER_SLOT = 9;
+    static final int MATERIAL_COUNT = 4;
+    static final int MAIN_INVENTORY_SHULKER_SLOT = 9;
     private static final int HOTBAR_SHULKER_SLOT = 0;
     private static final int DIRECT_TRANSFER_TICK_LIMIT = 40;
     private static final int DIRECT_LOSS_TRANSFER_TICK_LIMIT = 80;
@@ -231,7 +231,7 @@ public final class PrinterIntegrationGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void prepareWorld(TestSingleplayerContext singleplayer,
+    static void prepareWorld(TestSingleplayerContext singleplayer,
                                      boolean useQuickShulker,
                                      int materialSlot) {
         singleplayer.getServer().runOnServer(server -> {
@@ -315,7 +315,7 @@ public final class PrinterIntegrationGameTest implements FabricClientGameTest {
         });
     }
 
-    private static int countStoredStone(ItemStack stack) {
+    static int countStoredStone(ItemStack stack) {
         ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
         if (contents == null) return 0;
         return contents.nonEmptyItemCopyStream()
@@ -324,14 +324,14 @@ public final class PrinterIntegrationGameTest implements FabricClientGameTest {
                 .sum();
     }
 
-    private static void configureQuickShulker() {
+    static void configureQuickShulker() {
         Configs.Print.USE_QUICK_SHULKER.setBooleanValue(true);
         Configs.Print.SHULKER_SOURCE.setOptionListValue(ShulkerSource.MOD);
         Configs.Print.SHULKER_COOLDOWN.setIntegerValue(0);
         Configs.Print.RETURN_TO_SHULKER_WHEN_FULL.setBooleanValue(true);
     }
 
-    private static void configureFillPrinter() {
+    static void configureFillPrinter() {
         DataManager.getRenderLayerRange().setLayerMode(LayerMode.ALL);
         var selectionManager = DataManager.getSelectionManager();
         if (selectionManager.getSelectionMode() != SelectionMode.SIMPLE) {
@@ -365,7 +365,7 @@ public final class PrinterIntegrationGameTest implements FabricClientGameTest {
         Configs.Core.WORK_SWITCH.setBooleanValue(true);
     }
 
-    private static void disablePrinter() {
+    static void disablePrinter() {
         Configs.Core.WORK_SWITCH.setBooleanValue(false);
         Configs.Fill.ENABLED.setBooleanValue(false);
         ModuleManager.FILL.resetScanState();
@@ -539,7 +539,7 @@ public final class PrinterIntegrationGameTest implements FabricClientGameTest {
                 || quickShulkerMode.equals("direct");
     }
 
-    private static PlacementResult readPlacementResult(TestSingleplayerContext singleplayer,
+    static PlacementResult readPlacementResult(TestSingleplayerContext singleplayer,
                                                        int shulkerSlot) {
         return singleplayer.getServer().computeOnServer(server -> {
             var inventory = server.getPlayerList().getPlayers().getFirst().getInventory();
@@ -551,14 +551,14 @@ public final class PrinterIntegrationGameTest implements FabricClientGameTest {
         });
     }
 
-    private static boolean isInventoryFull(net.minecraft.world.entity.player.Inventory inventory) {
+    static boolean isInventoryFull(net.minecraft.world.entity.player.Inventory inventory) {
         for (int slot = 0; slot < Math.min(36, inventory.getContainerSize()); slot++) {
             if (inventory.getItem(slot).isEmpty()) return false;
         }
         return true;
     }
 
-    private static int countLooseStone(net.minecraft.world.entity.player.Inventory inventory) {
+    static int countLooseStone(net.minecraft.world.entity.player.Inventory inventory) {
         int count = 0;
         for (int slot = 0; slot < Math.min(36, inventory.getContainerSize()); slot++) {
             ItemStack stack = inventory.getItem(slot);
@@ -596,7 +596,7 @@ public final class PrinterIntegrationGameTest implements FabricClientGameTest {
         }
     }
 
-    private record PlacementResult(boolean placed, int directStone, int boxedStone,
+    record PlacementResult(boolean placed, int directStone, int boxedStone,
                                    boolean boxInOriginalSlot) {
     }
 

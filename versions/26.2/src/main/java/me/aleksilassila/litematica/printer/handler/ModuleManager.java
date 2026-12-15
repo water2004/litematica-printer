@@ -59,6 +59,7 @@ public class ModuleManager {
         if (TakeItOutCompat.isAwaitingItem()) return;
 
         QuickShulkerCompat.tick();
+        if (QuickShulkerCompat.isInventoryReserved()) return;
         // 任意容器界面尚未真正关闭时，暂停整个调度器。否则换手会用玩家背包
         // containerId=0 操作仍处于打开状态的容器，客户端会忽略点击并在随后同步时回滚库存。
         if (mc.player == null || mc.player.containerMenu != mc.player.inventoryMenu) {
@@ -115,8 +116,7 @@ public class ModuleManager {
         }
 
         boolean shulkerPending = QuickShulkerCompat.isBusy()
-                || QuickShulkerCompat.getCooldown() > 0
-                || QuickShulkerCompat.isLegacyOpenHandler();
+                || QuickShulkerCompat.getCooldown() > 0;
         if (mc.player.containerMenu != mc.player.inventoryMenu) {
             return shulkerPending
                     ? PrinterStatus.WAITING_FOR_SHULKER

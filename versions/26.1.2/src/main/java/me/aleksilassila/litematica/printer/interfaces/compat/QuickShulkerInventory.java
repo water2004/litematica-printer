@@ -4,7 +4,6 @@ import fi.dy.masa.malilib.util.InventoryUtils;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -111,15 +110,6 @@ final class QuickShulkerInventory {
             if (slots.get(slot).isEmpty()) return slot;
         }
         return slots.size();
-    }
-
-    static List<ItemStack> containerContents(AbstractContainerMenu container, int ownSlots) {
-        List<ItemStack> result = new ArrayList<>();
-        for (int slot = 0; slot < ownSlots; slot++) {
-            ItemStack stack = container.slots.get(slot).getItem();
-            if (!stack.isEmpty()) result.add(stack.copy());
-        }
-        return result;
     }
 
     static boolean sameContents(List<ItemStack> first, List<ItemStack> second) {

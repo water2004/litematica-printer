@@ -34,11 +34,6 @@ public abstract class MixinClientPacketListener {
 
     @Inject(method = "handleContainerContent", at = @At("RETURN"))
     private void onContainerContent(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (QuickShulkerCompat.isLegacyOpenHandler() && player != null
-                && packet.containerId() == player.containerMenu.containerId
-        ) {
-            QuickShulkerCompat.handleLegacyContainerContent();
-        }
+        QuickShulkerCompat.handleLegacyContainerContent(packet.containerId());
     }
 }

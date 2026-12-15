@@ -2,6 +2,7 @@ package me.aleksilassila.litematica.printer.interfaces.compat;
 
 import me.aleksilassila.litematica.printer.config.Configs;
 import me.aleksilassila.litematica.printer.enums.ShulkerSource;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.Item;
 
@@ -63,12 +64,17 @@ public final class QuickShulkerCompat {
                 QuickShulkerLegacySession.cooldown());
     }
 
-    public static boolean isLegacyOpenHandler() {
-        return QuickShulkerLegacySession.isOpenHandler();
+    public static boolean captureLegacyScreen(AbstractContainerScreen<?> screen) {
+        return QuickShulkerLegacySession.captureScreen(screen);
     }
 
-    public static void handleLegacyContainerContent() {
-        QuickShulkerLegacySession.handleContainerContent();
+    /** The player inventory may still contain predicted clicks after the menu closed. */
+    public static boolean isInventoryReserved() {
+        return QuickShulkerLegacySession.isBusy();
+    }
+
+    public static void handleLegacyContainerContent(int menuId) {
+        QuickShulkerLegacySession.handleContainerContent(menuId);
     }
 
     private static Path selectedPath() {

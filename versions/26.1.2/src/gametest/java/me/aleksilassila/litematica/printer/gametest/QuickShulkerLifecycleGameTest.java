@@ -3,7 +3,6 @@ package me.aleksilassila.litematica.printer.gametest;
 import me.aleksilassila.litematica.printer.config.Configs;
 import me.aleksilassila.litematica.printer.enums.ShulkerSource;
 import me.aleksilassila.litematica.printer.interfaces.compat.QuickShulkerCompat;
-import me.aleksilassila.litematica.printer.utils.ModUtils;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -100,15 +99,14 @@ public final class QuickShulkerLifecycleGameTest implements FabricClientGameTest
     }
 
     private record LegacyStateAccess(
-            Field openHandler,
+            Field active,
+            Field failedItem,
             Field cooldown,
             Field requestedItem,
             Field itemsToReturn,
             Field trackedShulkers,
             Field activeReturnRequest,
             Field activeShulker,
-            Field deferredCloseTicks,
-            Field deferredCloseRetries,
             Constructor<?> trackedShulkerConstructor,
             Constructor<?> returnRequestConstructor) {
 
@@ -119,15 +117,14 @@ public final class QuickShulkerLifecycleGameTest implements FabricClientGameTest
                 Class<?> trackedShulker = Class.forName(utils.getName() + "$TrackedShulker");
                 Class<?> returnRequest = Class.forName(utils.getName() + "$ReturnRequest");
                 return new LegacyStateAccess(
-                        accessibleField(utils, "openHandler"),
+                        accessibleField(utils, "active"),
+                        accessibleField(utils, "failedItem"),
                         accessibleField(utils, "cooldown"),
                         accessibleField(utils, "requestedItem"),
                         accessibleField(utils, "itemsToReturn"),
                         accessibleField(utils, "trackedShulkers"),
                         accessibleField(utils, "activeReturnRequest"),
                         accessibleField(utils, "activeShulker"),
-                        accessibleField(utils, "deferredCloseTicks"),
-                        accessibleField(utils, "deferredCloseRetries"),
                         accessibleConstructor(trackedShulker, Item.class, List.class),
                         accessibleConstructor(returnRequest, Item.class, trackedShulker));
             } catch (ReflectiveOperationException error) {
@@ -144,12 +141,12 @@ public final class QuickShulkerLifecycleGameTest implements FabricClientGameTest
                 collection(itemsToReturn).add(request);
                 activeShulker.set(null, tracked);
                 activeReturnRequest.set(null, request);
-                deferredCloseTicks.setInt(null, 2);
-                deferredCloseRetries.setInt(null, 1);
-                openHandler.setBoolean(null, true);
+                active.set(null, accessibleConstructor(active.getType(), ShulkerSource.class,
+                        Item.class, boolean.class, int.class, ItemStack.class).newInstance(
+                        ShulkerSource.MOD, Items.STONE, false, 9, new ItemStack(Items.SHULKER_BOX)));
+                failedItem.set(null, Items.DIRT);
                 cooldown.setInt(null, 7);
                 requestedItem.set(null, Items.STONE);
-                ModUtils.closeScreen = 2;
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError("Could not seed Quick Shulker legacy state", error);
             }
@@ -186,16 +183,14 @@ public final class QuickShulkerLifecycleGameTest implements FabricClientGameTest
         private List<String> leakedState() {
             try {
                 List<String> leaked = new ArrayList<>();
-                if (openHandler.getBoolean(null)) leaked.add("open handler");
+                if (active.get(null) != null) leaked.add("active transfer");
+                if (failedItem.get(null) != null) leaked.add("failed material");
                 if (cooldown.getInt(null) != 0) leaked.add("cooldown");
                 if (requestedItem.get(null) != null) leaked.add("requested item");
                 if (!collection(itemsToReturn).isEmpty()) leaked.add("return queue");
                 if (!collection(trackedShulkers).isEmpty()) leaked.add("tracked shulkers");
                 if (activeReturnRequest.get(null) != null) leaked.add("active return");
                 if (activeShulker.get(null) != null) leaked.add("active shulker");
-                if (deferredCloseTicks.getInt(null) != 0) leaked.add("deferred close");
-                if (deferredCloseRetries.getInt(null) != 0) leaked.add("close retries");
-                if (ModUtils.closeScreen != 0) leaked.add("screen suppression");
                 return leaked;
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError("Could not read Quick Shulker legacy state", error);
@@ -204,16 +199,14 @@ public final class QuickShulkerLifecycleGameTest implements FabricClientGameTest
 
         private void forceClear() {
             try {
-                openHandler.setBoolean(null, false);
+                active.set(null, null);
+                failedItem.set(null, null);
                 cooldown.setInt(null, 0);
                 requestedItem.set(null, null);
                 collection(itemsToReturn).clear();
                 collection(trackedShulkers).clear();
                 activeReturnRequest.set(null, null);
                 activeShulker.set(null, null);
-                deferredCloseTicks.setInt(null, 0);
-                deferredCloseRetries.setInt(null, 0);
-                ModUtils.closeScreen = 0;
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError("Could not clear Quick Shulker legacy test state", error);
             }

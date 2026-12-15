@@ -23,9 +23,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 
 public class ModUtils {
-    // 阻止 UI 显示 如果此时已经在 UI 中 请设置为 2 因为关闭 UI 也会调用一次
-    public static int closeScreen = 0;
-
     public static boolean isLoadMod(String modId) {
         return FabricLoader.getInstance().isModLoaded(modId);
     }
