@@ -137,7 +137,7 @@ public abstract class Module extends ConfigUtils {
         }
 
         if (box == null) return;
-        if (iteratorManager.tryBuildBox(player, heightFilter.get())) {
+        if (iteratorManager.tryBuildBox(player, heightFilter.get(), respectsRenderLayers())) {
             box.set(iteratorManager.getBox());
             // 玩家移动只替换下一轮扫描描述；旧快照结果可安全发布，
             // 消费者会按最新范围与世界状态惰性丢弃。
@@ -335,7 +335,7 @@ public abstract class Module extends ConfigUtils {
     private boolean isQueuedPositionValid(@Nullable BlockPos pos) {
         if (pos == null) return false;
         if (!PlayerUtils.canInteracted(pos)) return false;
-        if (!LitematicaUtils.isPositionWithinRange(pos)) return false;
+        if (respectsRenderLayers() && !LitematicaUtils.isPositionWithinRange(pos)) return false;
         return !needsAreaCheck() || isPosInWorkspace(pos);
     }
 
@@ -572,6 +572,10 @@ public abstract class Module extends ConfigUtils {
     /** Number of neighboring blocks needed by this module's pure search predicate. */
     protected int snapshotHalo() {
         return 0;
+    }
+
+    private boolean respectsRenderLayers() {
+        return workspaceFilter() == SearchGeometry.WorkspaceFilter.SCHEMATIC;
     }
 
     protected SearchGeometry.WorkspaceFilter workspaceFilter() {

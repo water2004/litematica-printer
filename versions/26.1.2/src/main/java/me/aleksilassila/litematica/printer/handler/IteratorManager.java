@@ -48,7 +48,7 @@ public class IteratorManager {
     /**
      * 根据玩家位置和配置重建 PrinterBox，返回是否需要重置扫描状态。
      */
-    public boolean tryBuildBox(LocalPlayer player, PlayerHeightFilter heightFilter) {
+    public boolean tryBuildBox(LocalPlayer player, PlayerHeightFilter heightFilter, boolean useRenderLayers) {
         Objects.requireNonNull(heightFilter, "heightFilter");
         BlockPos eyeBP = new BlockPos(new Vec3i(
                 (int) Math.round(player.getX()),
@@ -58,14 +58,19 @@ public class IteratorManager {
         double effectiveRange = ConfigUtils.getEffectiveRange();
         int currentRange = (int) Math.ceil(effectiveRange);
 
-        LayerRange layerRange = DataManager.getRenderLayerRange();
-        LayerMode layerMode = layerRange.getLayerMode();
-        Direction.Axis layerAxis = layerRange.getAxis();
-        int layerMin = layerRange.getLayerMin();
-        int layerMax = layerRange.getLayerMax();
-        int layerSingle = layerRange.getLayerSingle();
-        int layerAbove = layerRange.getLayerAbove();
-        int layerBelow = layerRange.getLayerBelow();
+        LayerMode layerMode = LayerMode.ALL;
+        Direction.Axis layerAxis = null;
+        int layerMin = 0, layerMax = 0, layerSingle = 0, layerAbove = 0, layerBelow = 0;
+        if (useRenderLayers) {
+            LayerRange layerRange = DataManager.getRenderLayerRange();
+            layerMode = layerRange.getLayerMode();
+            layerAxis = layerRange.getAxis();
+            layerMin = layerRange.getLayerMin();
+            layerMax = layerRange.getLayerMax();
+            layerSingle = layerRange.getLayerSingle();
+            layerAbove = layerRange.getLayerAbove();
+            layerBelow = layerRange.getLayerBelow();
+        }
 
         boolean needRebuild = this.needsRebuild
                 || this.box == null
@@ -102,7 +107,6 @@ public class IteratorManager {
             int minZ = eyeBP.getZ() - discreteExtent;
             int maxZ = eyeBP.getZ() + discreteExtent;
 
-            // 层范围裁剪应对所有选区模式生效，而非仅限"可见层"模式
             if (layerMode != LayerMode.ALL) {
                 switch (layerMode) {
                     case SINGLE_LAYER -> {

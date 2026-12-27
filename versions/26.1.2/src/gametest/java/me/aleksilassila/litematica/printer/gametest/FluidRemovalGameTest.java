@@ -136,8 +136,8 @@ public final class FluidRemovalGameTest implements FabricClientGameTest {
                     }
                     IteratorManager oldRange = new IteratorManager();
                     IteratorManager newRange = new IteratorManager();
-                    oldRange.tryBuildBox(player, legacy.heightFilter());
-                    newRange.tryBuildBox(player, expected.heightFilter());
+                    oldRange.tryBuildBox(player, legacy.heightFilter(), false);
+                    newRange.tryBuildBox(player, expected.heightFilter(), false);
                     if (!oldRange.getBox().equals(newRange.getBox())) {
                         throw new AssertionError("Area-selection migration changed the scan range: " + legacy);
                     }
@@ -154,22 +154,22 @@ public final class FluidRemovalGameTest implements FabricClientGameTest {
         try {
             layers.setLayerMode(fi.dy.masa.malilib.util.LayerMode.ALL);
             IteratorManager range = new IteratorManager();
-            range.tryBuildBox(player, PlayerHeightFilter.ALL);
+            range.tryBuildBox(player, PlayerHeightFilter.ALL, false);
             var full = range.getBox();
-            if (range.tryBuildBox(player, PlayerHeightFilter.ALL)) {
+            if (range.tryBuildBox(player, PlayerHeightFilter.ALL, false)) {
                 throw new AssertionError("An unchanged height filter must reuse the scan range");
             }
-            if (!range.tryBuildBox(player, PlayerHeightFilter.BELOW_PLAYER)
+            if (!range.tryBuildBox(player, PlayerHeightFilter.BELOW_PLAYER, false)
                     || range.getBox().maxY != Math.min(full.maxY, (int) Math.floor(player.getY()))
                     || range.getBox().minY != full.minY) {
                 throw new AssertionError("Below-player filtering did not rebuild the vertical range");
             }
-            if (!range.tryBuildBox(player, PlayerHeightFilter.ABOVE_PLAYER)
+            if (!range.tryBuildBox(player, PlayerHeightFilter.ABOVE_PLAYER, false)
                     || range.getBox().minY != Math.max(full.minY, (int) Math.ceil(player.getY()))
                     || range.getBox().maxY != full.maxY) {
                 throw new AssertionError("Above-player filtering did not rebuild the vertical range");
             }
-            if (!range.tryBuildBox(player, PlayerHeightFilter.ALL)
+            if (!range.tryBuildBox(player, PlayerHeightFilter.ALL, false)
                     || !full.equals(range.getBox())) {
                 throw new AssertionError("Removing the height filter must restore the original scan range");
             }

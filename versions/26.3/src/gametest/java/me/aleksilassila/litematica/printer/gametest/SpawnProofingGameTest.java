@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -120,6 +121,7 @@ public final class SpawnProofingGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 Configs.Core.WORK_SWITCH.setBooleanValue(false);
                 Configs.SpawnProofing.ENABLED.setBooleanValue(false);
+                DataManager.getRenderLayerRange().setLayerMode(LayerMode.ALL);
                 Configs.Core.RENDER_HUD.setBooleanValue(false);
                 Configs.Print.PLACE_IN_AIR.setBooleanValue(false);
                 Configs.Core.SEARCH_THREADS.setIntegerValue(originalThreads);
@@ -186,7 +188,13 @@ public final class SpawnProofingGameTest implements FabricClientGameTest {
         if (box == null) throw new AssertionError("No simple selection");
         box.setPos1(FIRST);
         box.setPos2(LAST);
-        DataManager.getRenderLayerRange().setLayerMode(LayerMode.ALL);
+        // Hide both the Y=64 supports and the Y=65 covers in the rail scenario.
+        var layers = DataManager.getRenderLayerRange();
+        layers.setLayerMode(cover == Blocks.RAIL ? LayerMode.SINGLE_LAYER : LayerMode.ALL);
+        if (cover == Blocks.RAIL) {
+            layers.setAxis(Direction.Axis.Y);
+            layers.setLayerSingle(FIRST.getY() + 2);
+        }
         Configs.Core.LAG_CHECK.setBooleanValue(false);
         Configs.Core.WORK_RANGE.setDoubleValue(12);
         Configs.Core.SEARCH_THREADS.setIntegerValue(3);

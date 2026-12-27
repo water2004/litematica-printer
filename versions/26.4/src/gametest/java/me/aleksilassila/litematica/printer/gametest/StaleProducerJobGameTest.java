@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -50,6 +51,31 @@ public final class StaleProducerJobGameTest implements FabricClientGameTest {
 
             context.runOnClient(SearchHeightChecks::verify);
             context.runOnClient(client -> configureAndPauseConsumer(client.player));
+            context.waitFor(client -> ModuleManager.PRINT.getQueuedJobCount() == 2, 400);
+
+            // Hide both targets after discovery. Old jobs must drain without placing,
+            // and the producer must follow the new layer until the targets are visible again.
+            int visibleY = RECLASSIFIED.getY() + 1;
+            context.runOnClient(client -> {
+                var layers = DataManager.getRenderLayerRange();
+                layers.setLayerMode(LayerMode.SINGLE_LAYER);
+                layers.setAxis(Direction.Axis.Y);
+                layers.setLayerSingle(visibleY);
+                resumeConsumer(client.player);
+            });
+            context.waitFor(client -> {
+                var bounds = ModuleManager.PRINT.getBox().get();
+                return bounds.minY == visibleY && bounds.maxY == visibleY
+                        && ModuleManager.PRINT.getQueuedJobCount() == 0;
+            }, 200);
+            context.runOnClient(client -> {
+                if (!client.level.getBlockState(COMPLETED_EXTERNALLY).isAir()
+                        || !client.level.getBlockState(RECLASSIFIED).isAir()) {
+                    throw new AssertionError("Printed a hidden layer from a queued job");
+                }
+                pauseConsumer(client.player);
+                DataManager.getRenderLayerRange().setLayerMode(LayerMode.ALL);
+            });
             context.waitFor(client -> ModuleManager.PRINT.getQueuedJobCount() == 2, 400);
 
             // The first queued job becomes complete. The second changes from a stone
@@ -166,9 +192,13 @@ public final class StaleProducerJobGameTest implements FabricClientGameTest {
         Configs.Print.ENABLED.setBooleanValue(true);
         ModuleManager.PRINT.resetScanState();
 
+        pauseConsumer(player);
+        Configs.Core.WORK_SWITCH.setBooleanValue(true);
+    }
+
+    private static void pauseConsumer(Player player) {
         // ModuleManager starts producer rounds before this container gate.
         player.containerMenu = new ConsumerPauseMenu(player.inventoryMenu.containerId + 1);
-        Configs.Core.WORK_SWITCH.setBooleanValue(true);
     }
 
     private static void resumeConsumer(Player player) {
@@ -178,6 +208,7 @@ public final class StaleProducerJobGameTest implements FabricClientGameTest {
     private static void cleanup(Player player) {
         Configs.Core.WORK_SWITCH.setBooleanValue(false);
         Configs.Print.ENABLED.setBooleanValue(false);
+        DataManager.getRenderLayerRange().setLayerMode(LayerMode.ALL);
         if (player != null) player.containerMenu = player.inventoryMenu;
         ActionManager.INSTANCE.clearQueue();
         ModuleManager.PRINT.resetScanState();

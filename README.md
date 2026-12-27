@@ -101,7 +101,7 @@ In a fresh Minecraft 26.2 A/B benchmark using the same 531,441-position fixture,
 - **Fluid removal:** remove configured still or flowing fluids inside the active Litematica area selection.
 - **Bedrock breaking:** discover bedrock jobs and submit them to a supported bedrock-mining mod.
 
-Fill, spawn proofing, and fluid removal use an area-selection scope control, separate from schematic printing: the entire selection, below the player, or above the player. Work radius and Litematica's global render-layer range always apply; none of these modes requires a loaded schematic.
+Fill, spawn proofing, and fluid removal can target the entire selection, the part below the player, or the part above. These modes and bedrock breaking use the area selection and work radius, regardless of Litematica's render layers. No schematic is required.
 
 The legacy general-purpose mining mode and the built-in remote warehouse were removed.
 
@@ -133,7 +133,7 @@ a simulation or a guarantee of safety for arbitrary redstone machines.
 - Producer scan progress for the current round.
 - Configurable placement highlights for place, adjust, break, and failed actions.
 - Work-range shape, traversal order, axis direction, search-thread count, and per-tick action limits.
-- Litematica visible-layer filtering is respected by both discovery and execution.
+- Schematic printing checks Litematica's visible layers both when finding jobs and before executing them.
 
 ## Getting started
 
