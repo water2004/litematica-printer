@@ -30,7 +30,7 @@
     "litematica-printer.mixins.json"
   ],
   "depends": {
-    "minecraft": "${minecraft_dependency}",
+    "minecraft": ">=${minecraft_version} <=26.3",
     "malilib": ">=${malilib}",
     "litematica": "*",
     "fabric-content-registries-v0": "*"

@@ -82,10 +82,6 @@ public class ModProjectExtension {
         return propStrOrNull("mod_sources");
     }
 
-    public String getMcDependency() {
-        return propStrOrNull("minecraft_dependency");
-    }
-
     public String getMcVersion() {
         return propStrOrNull("minecraft_version");
     }
@@ -134,7 +130,7 @@ public class ModProjectExtension {
         putIfPresent(properties, "mod_homepage", getModHomepage());
         putIfPresent(properties, "mod_license", getModLicense());
         putIfPresent(properties, "mod_sources", getModSources());
-        putIfPresent(properties, "minecraft_dependency", getMcDependency());
+        putIfPresent(properties, "minecraft_version", getMcVersion());
         putIfPresent(properties, "compatibility_level", getMixinJavaVersion());
         putIfPresent(properties, "malilib", getMalilib());
         putIfPresent(properties, "litematica", getLitematica());
